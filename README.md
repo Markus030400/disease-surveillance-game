@@ -1,109 +1,59 @@
-# Disease Surveillance: The Outbreak Adventure — Multiplayer Deluxe
+# Disease Surveillance: Grand City & Hospital Campus Edition
 
-This package contains the upgraded **playable HTML5 game** and its small, self-hosted online multiplayer server. The original disease stories, Mayor and City Hall, NPCs, hospital beds, patient investigation notebook, case definitions, automatic question timer, and touch controls are retained.
+A compatibility-preserving update to Disease Surveillance: Multiplayer Deluxe.
 
-## Three playable modes
+## New features
 
-| Mode | Devices | Server needed? | What it does |
-|---|---|---|---|
-| Solo Adventure | One | No | Explore and investigate a disease story on your own. |
-| Local Group Challenge | One shared screen | No | 2–12 editable groups; facilitator selects the active group and awards points for correct oral answers. |
-| Online Multiplayer | Individual phones and computers | **Yes** | Up to 20 simultaneous players in a six-character room, visible avatars, team radio chat, synchronized evidence, automatic decision timers, and live scores. |
+- The explorable outdoor map grows from 960 x 540 to 1920 x 1080 in each of the four districts (four times the area). Every original patient entrance and district gate remains in place.
+- Thirteen new destinations: Grand General Hospital, ambulance response station, public health laboratory, pharmacy, public school, market, learning center, health center, shelter, transport hub, park, sanitation office and gardens.
+- Animated ambulance moving continuously around the enlarged city. Visit the ambulance depot for simulated transport to the hospital, City Hall or market.
+- Enlarged hospital campus with a reception lobby, emergency investigation ward, observation/recovery wing and specimen laboratory.
+- Six existing case-investigation beds in the emergency ward, now with monitors, bedside equipment and patient-specific appearance. Six additional fictional ambient patients in the observation wing (not counted toward the 20 case investigations).
+- More walking/talking NPCs throughout the city and hospital. Each scene uses unique NPC names.
+- Grand City navigation guide and mobile-friendly tap-to-select navigation with grid routing.
+- Multiplayer server supports the larger map and knows which hospital wing each player occupies.
 
-Online rooms offer two options:
+## Preserved gameplay
 
-- **Cooperative investigation:** all players share one 20-patient case file and one team score. Players can explore different places simultaneously; patient evidence and completed reports sync between devices.
-- **Team competition:** 2–8 teams, each with its own independent 20-patient case progress and score. The host can reassign players. Team scores update for everyone; teams cannot see other teams' case evidence.
+- Twenty patient case investigations per individual disease story (21 stories, 420 distinct case records).
+- Case histories, classification criteria, educational explanations, scoring and automatic timers.
+- City Hall Mayor, original hospital beds, original residential houses, NPC dialogue and interaction-by-choice.
+- Solo play, local group competition and online multiplayer rooms.
+- Keyboard and touchscreen controls and local progress backups.
 
-The complete game has **21 individual disease stories with 20 patient records per story (420 total)**.
+## IMPORTANT - Updating your existing GitHub and Render deployment
 
-## A. Easiest way to play on one computer (no server)
+If your repository already contains the old multiplayer version, **replace `index.html` AND `server.py` together** with the copies in this package. These are the only files that have to change.
 
-Open `index.html` in a modern browser. Choose **Solo Adventure** through the story browser, or use **Local Group Challenge** on the home page. This mode works without internet when the browser permits local HTML files.
+Repository in the user's screenshots:
+https://github.com/Markus030400/disease-surveillance-game
 
-The standalone copy `Disease-Surveillance-Multiplayer-Deluxe.html` is the same game file and can also be used for offline/local play.
+1. On your computer, extract `Disease-Surveillance-Grand-City-GitHub-Update.zip`.
+2. In your existing GitHub repository, upload the two individual files `index.html` and `server.py` to the repository ROOT (not a subfolder). Commit the replacement. GitHub Desktop or Git commands can also be used.
+3. Do not remove `answer_keys.json`, `requirements.txt`, or `render.yaml` from the repository. The existing Render build and start commands remain unchanged.
+4. If Render Auto-Deploy is enabled, it will deploy the commit. Otherwise open Render > your Web Service > Manual Deploy > Deploy latest commit.
+5. Once Render shows Live, refresh your existing HTTPS link. Use a hard refresh on desktop if the old version is cached.
 
-## B. Play together on the SAME Wi-Fi network
+**The website address stays the same.** Active online rooms will be lost when the in-memory multiplayer server restarts; publish outside active training sessions.
 
-1. Install **Python 3.10 or newer** on the host laptop or desktop, if it is not already installed.
-2. Extract this entire ZIP into a folder. Open a terminal or command prompt inside that folder.
-3. Install the server package:
+## Hosting and runtime
 
-   ```bash
-   python -m pip install -r requirements.txt
-   ```
+Python 3 / aiohttp. Use `pip install -r requirements.txt` and `python server.py`. Existing render.yaml contains the same commands.
 
-   On Windows, `py -m pip install -r requirements.txt` may work if `python` does not. You can also double-click `start-windows.bat` after installing Python.
-
-4. Start the game server:
-
-   ```bash
-   python server.py
-   ```
-
-5. On the host computer, open `http://localhost:8765/` to test it.
-6. To join from phones, find the **host computer's local Wi-Fi IPv4 address** (Windows: run `ipconfig` in Command Prompt; look for IPv4 Address). If it is `192.168.1.20`, for example, every phone on the same Wi-Fi should open **`http://192.168.1.20:8765/`** in Chrome or Safari.
-7. On one device, select **Online multiplayer → Create Room**. Choose a disease and cooperative or team mode. A six-character room code will appear.
-8. Other players open the **same website address**, choose **Join Room**, enter the code and their own display names. Everyone receives their own walking avatar.
-
-Keep the server terminal open throughout the session. If Windows Firewall asks, allow Python to accept connections on the trusted private network. Some school or hospital Wi-Fi networks block device-to-device connections; use an approved network or a properly hosted Internet server instead.
-
-**Important:** If you use `localhost` to create an invitation link, it will not work on other phones. Open the game using the host computer's LAN IP address first, and then copy the invitation link.
-
-## C. Play together from different networks or over the Internet
-
-This needs a publicly reachable **Python web hosting service that supports WebSockets**. Static-file hosting *alone* cannot run multiplayer rooms.
-
-1. Upload this folder (including `server.py`, `answer_keys.json`, `requirements.txt`, and `index.html`) to your server or a Git repository.
-2. Deploy the service to a WebSocket-capable Python host. The included `render.yaml` is an example deployment configuration for Render.
-3. The hosting service should install `requirements.txt` and run `python server.py`; it must expose the host-provided `PORT` environment variable. This server already supports that.
-4. Open the resulting **HTTPS** game URL on each participant's phone. The game automatically selects a matching secure `wss://` connection.
-5. Have one participant create a room and share the HTTPS invitation link or six-character code.
-
-If your online host uses a different WebSocket address, expand **Connection / server settings** on the Join/Create page and enter its full `wss://.../ws` URL.
-
-No public deployment is included in the ZIP; you or your organization's administrator need to run or deploy the server. A hosted link is needed for people on separate networks.
+The HTML game includes its own art and scripts and does not require internet connectivity for solo/local group mode, but online multiplayer needs the accompanying WebSocket server.
 
 ## Controls
 
-- **Desktop**: WASD / arrow keys to walk; **E** to interact; **Esc** for back/menu; **M** map; **I** notebook; **C** patient board; **G** mission guide; **T** multiplayer room/chat.
-- **Phones and tablets**: on-screen D-pad, **A – Interact**, **B – Back**, Map, Notebook, Choose person/place, and **Players / Chat**.
-- The classification timer starts automatically when the classification question opens; reading interviews, notebook content, and exploring is untimed.
+Desktop: WASD/arrows to move, E/Space to interact, M for map, I for notebook, G for guide, C for case board.
 
-## Online scoring
+Phone: On-screen D-pad, A to interact, B to exit/back, the 'Choose person / place' selector, and the 'City' travel guide.
 
-- +20 once for a useful witness clue
-- +20 once for an environmental clue
-- +100 for a correctly filed case classification
-- Reports and scores are synchronized by team.
-- Host can export the live scoreboard to CSV from **Players / Chat**.
+Hospital: Enter the Grand General Hospital campus and choose Emergency, Observation or Laboratory from reception. The six emergency beds are real case-investigation records; observation patients are ambient NPCs.
 
-## Important safeguards and limitations
+## Notes on realism
 
-- This is a **training simulation**, not a system for clinical diagnosis or actual patient records. Use fictional cases only.
-- Online rooms are held **in memory**: restarting the server removes live rooms and unsaved server-side progress. Do not stop the server during training. Local solo/group browser saves are separate and remain available on that device.
-- The online room code acts as a simple invitation; this version does **not** have account authentication, private medical-data security, or production-grade moderation. Do not enter identifiable patient information or use this as a hospital information system.
-- The server supports up to **20 connected players per room**. It is intended for classroom training, not a massive public MMO.
-- Team evidence is shared within the assigned team; an individual's position and room-chat messages are visible to other participants.
-- The facilitator should confirm case definitions against current official guidance before using the simulation for formal clinical training.
-- The standalone HTML file cannot create a multi-device session by itself. The supplied server must be running and reachable.
+All added extra patients are fictional and are not assigned new diagnoses. Source-based case definitions in the original 420 investigations were not changed. Environmental details and ambulance routes are for gameplay only, not medical triage or emergency dispatch advice.
 
-## Files
+## Testing
 
-- `index.html` — complete mobile-friendly playable game
-- `server.py` — live WebSocket and game website server (Python / aiohttp)
-- `answer_keys.json` — internal server-side classification checks
-- `requirements.txt` — Python dependency
-- `render.yaml` — sample cloud deployment config
-- `start-windows.bat` — Windows launcher
-- `README.md` — this guide
-
-## Troubleshooting
-
-- **Blank page on phone?** Open the hosted URL in Chrome or Safari rather than using a phone file-preview app.
-- **Cannot join room?** Verify every device uses the correct website and server, and check the six-character code.
-- **Server error?** Make sure `python -m pip install -r requirements.txt` completed successfully.
-- **Phones cannot open your laptop URL?** Ensure they use the same Wi-Fi, use the laptop's LAN IPv4 address (not `localhost`), and check the firewall.
-- **Need remote participants?** Use a secure WebSocket-capable Internet host; localhost or LAN IP addresses are not reachable from other networks.
-- **Temporary network interruption?** The browser automatically tries to reconnect to the same room. If the server was restarted or the room expired, create/join a new room.
-- **Need score records?** Open Players / Chat and choose **Export scoreboard (CSV)**.
+Automated Chromium browser tests covered desktop, smartphone portrait, smartphone landscape, 13 new city POIs, hospital entry/exit, six emergency beds, observation conversations, moving ambulance, local group mode, patient count, automatic question timeout, and a two-client WebSocket room including movement and hospital wing visibility. No physical iPhone/Android device testing was performed.
