@@ -4184,5 +4184,127 @@ fieldObjective=function(){
   };
 })();
 
+
+
+/* FIELD HOTFIX 14: reliable phone taps + automatically recover trapped saved positions.
+   Keep the ambulance road-only patch, city, patients and multiplayer unchanged. */
+(function(){
+  const directions={u:[0,-1],d:[0,1],l:[-1,0],r:[1,0]};
+  const facing={u:'up',d:'down',l:'left',r:'right'};
+  const isMoveOpen=(x,y)=>Number.isFinite(x)&&Number.isFinite(y)&&!collides(x,y);
+  function hasEscape(x,y){
+    return [[18,0],[-18,0],[0,18],[0,-18]].some(([dx,dy])=>isMoveOpen(x+dx,y+dy));
+  }
+  function findSafePoint(allowReposition=false){
+    if(!S)return null;
+    const x=Number.isFinite(S.x)?S.x:480,y=Number.isFinite(S.y)?S.y:273;
+    if(!allowReposition && isMoveOpen(x,y) && hasEscape(x,y))return null;
+    const radii=allowReposition?[64,88,120,152,24,40,188,228,282,340,460,600]:[24,48,72,96,128,160,200,256,320,420,560,720];
+    let chosen=null,best=Infinity;
+    for(const r of radii){
+      for(let i=0;i<32;i++){
+        const a=2*Math.PI*i/32,xx=Math.round(x+r*Math.cos(a)),yy=Math.round(y+r*Math.sin(a));
+        if(!isMoveOpen(xx,yy)||!hasEscape(xx,yy))continue;
+        // Prioritize nearby walkable land. Outdoors prefer a road when distances are similar.
+        const isRoad=typeof window.__diseaseCityRoadAt==='function'&&!inside()&&window.__diseaseCityRoadAt(xx,yy);
+        const score=r+(isRoad?-5:0);
+        if(score<best){chosen={x:xx,y:yy};best=score;}
+      }
+      if(chosen)return chosen;
+    }
+    const fallback=inside()?[{x:480,y:450},{x:480,y:475},{x:480,y:273},{x:380,y:455}]:[{x:480,y:273},{x:580,y:273},{x:1180,y:286},{x:920,y:279}];
+    return fallback.find(pt=>isMoveOpen(pt.x,pt.y)&&hasEscape(pt.x,pt.y))||null;
+  }
+  function restoreWalkablePosition(force=false){
+    if(!S)return false;
+    if(S.facility&&!FACILITY_LAYOUTS[S.facility])S.facility=null;
+    const point=findSafePoint(force);
+    if(!point)return false;
+    S.x=point.x;S.y=point.y;autoRoute=null;keys.clear();clearSelection();
+    save();updateHUD();
+    if($('toast'))toast(force?'Moved to a clear spot. Tap arrows to step; hold to walk.':'A saved position was inside a building. Moved you to a safe walkway.');
+    return true;
+  }
+  // Use collision checks for every incremental step so a short tap never jumps through walls.
+  function nudgeWalk(direction,pixels=26){
+    if(screen!=='game'||!S||modal||!directions[direction])return;
+    const [dx,dy]=directions[direction];
+    if(!isMoveOpen(S.x,S.y))restoreWalkablePosition(false);
+    autoRoute=null;selectedTargetKey=null;S.dir=facing[direction];
+    let moved=false;
+    const count=Math.ceil(pixels/3),increment=pixels/count;
+    for(let i=0;i<count;i++){
+      const xx=S.x+dx*increment,yy=S.y+dy*increment;
+      if(!collides(xx,yy)){S.x=xx;S.y=yy;moved=true;}
+      else break;
+    }
+    if(moved){save();draw(performance.now());}
+  }
+  // Rebind in-game direction buttons: one tap = a visible step, holding = continuous movement.
+  // Do not add pointerleave to stop movement: pointer capture remains valid if a thumb shifts.
+  bindDpad=function(){
+    document.querySelectorAll('.dpad button[data-dir]').forEach(button=>{
+      const direction=button.dataset.dir;
+      const release=()=>{keys.delete(direction);delete button.dataset.pressed;};
+      button.addEventListener('pointerdown',event=>{
+        if(screen!=='game'||!S||modal)return;
+        if(event.pointerType==='mouse'&&event.button!==0)return;
+        event.preventDefault();
+        autoRoute=null;
+        try{button.setPointerCapture(event.pointerId);}catch(_){}
+        keys.add(direction);button.dataset.pressed='1';
+        nudgeWalk(direction,26);
+      },{passive:false});
+      button.addEventListener('pointerup',release);
+      button.addEventListener('pointercancel',release);
+      button.addEventListener('lostpointercapture',release);
+      button.addEventListener('contextmenu',event=>event.preventDefault());
+    });
+  };
+  // On restart after a map change, previous saves may put the player in a solid building.
+  const previousGame=game;
+  game=function(...args){
+    let recoveredOnResume=false;
+    if(S){
+      // Avoid recording an invalid location before the interface is ready.
+      if(!isMoveOpen(S.x,S.y)||!hasEscape(S.x,S.y)){
+        const found=findSafePoint(false);
+        if(found){S.x=found.x;S.y=found.y;autoRoute=null;save();recoveredOnResume=true;}
+      }
+    }
+    const ret=previousGame(...args);
+    if(recoveredOnResume && $('toast')) toast('Your saved position was inside a new building. You have been moved to a safe walkway.');
+    const actions=document.querySelector('.console-actions');
+    if(actions&&!document.getElementById('unstuckQuick')){
+      const button=document.createElement('button');
+      button.type='button';button.id='unstuckQuick';button.textContent='↗ Unstuck / Reposition';
+      button.title='Find a safe nearby sidewalk without changing patient progress';
+      button.style.gridColumn='1 / -1';
+      button.addEventListener('click',()=>{if(!restoreWalkablePosition(true))toast('You are already in the playable area. Hold an arrow to move.');});
+      actions.appendChild(button);
+    }
+    return ret;
+  };
+  // Keyboard stays continuous; rescue a trapped older location on the first directional key.
+  window.addEventListener('keydown',event=>{
+    if(screen!=='game'||modal||!S||event.repeat)return;
+    const key=event.key.toLowerCase();
+    if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright'].includes(key) && !isMoveOpen(S.x,S.y)){
+      restoreWalkablePosition(false);
+    }
+    if(key==='u'&&!['INPUT','SELECT','TEXTAREA'].includes(event.target?.tagName)){
+      event.preventDefault();restoreWalkablePosition(true);
+    }
+  },{capture:true});
+  // Tiny self-test hook: no game state is changed by the audit.
+  window.__movementInputAudit=function(){
+    return {controls:document.querySelectorAll('.dpad button[data-dir]').length,
+      playerWalkable:!!S&&isMoveOpen(S.x,S.y),
+      trapped:!!S&&!hasEscape(S.x,S.y),
+      rescueButton:!!document.getElementById('unstuckQuick'),
+      ambulance:typeof window.__ambulanceRoadOnlyAudit==='function'?window.__ambulanceRoadOnlyAudit(150).ok:null};
+  };
+})();
+
 applyPrefs();if(S?.active)resume();else home();requestAnimationFrame(loop);
 </script></body></html>
