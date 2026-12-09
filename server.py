@@ -47,7 +47,7 @@ def new_room_code():
 
 
 def room_player(p):
-    return {k: p.get(k) for k in ('id', 'name', 'character', 'team', 'area', 'room', 'hq', 'ward', 'hospitalZone', 'x', 'y', 'dir', 'moving', 'host', 'online')}
+    return {k: p.get(k) for k in ('id', 'name', 'character', 'team', 'area', 'room', 'hq', 'ward', 'hospitalZone', 'facility', 'x', 'y', 'dir', 'moving', 'host', 'online')}
 
 
 def score_cases(cases):
@@ -119,7 +119,7 @@ async def join_room(room, ws, name, character, requested_team=None, token=None):
         p = {'id': pid, 'token': secrets.token_urlsafe(22), 'name': clean_name(name),
              'character': safe_character(character), 'team': idx, 'ws': ws, 'online': True,
              'host': not room['players'], 'area': 0, 'room': None, 'hq': False,
-             'ward': False, 'hospitalZone': None, 'x': 480, 'y': 273, 'dir': 'down', 'moving': False}
+             'ward': False, 'hospitalZone': None, 'facility': None, 'x': 480, 'y': 273, 'dir': 'down', 'moving': False}
         room['players'][pid] = p
     room['last_seen'] = time.monotonic()
     if not any(x['host'] and x['online'] for x in room['players'].values()):
@@ -220,7 +220,8 @@ async def ws_handler(request):
                 p.update({'x': x, 'y': y, 'area': area,
                           'room': data.get('room') if isinstance(data.get('room'), int) and 0 <= data['room'] < 20 else None,
                           'hq': bool(data.get('hq')), 'ward': bool(data.get('ward')),
-                          'hospitalZone': data.get('hospitalZone') if data.get('hospitalZone') in ('lobby','er','observation','lab') else None,
+                          'hospitalZone': data.get('hospitalZone') if data.get('hospitalZone') in ('lobby','er','observation','lab','triage','nurses','records') else None,
+                          'facility': data.get('facility') if data.get('facility') in ('pharmacy','lab','warehouse','clinic','shelter','library','school','market') else None,
                           'dir': data.get('dir') if data.get('dir') in ('up','down','left','right') else 'down',
                           'moving': bool(data.get('moving'))})
                 await broadcast(room, {'type': 'move', 'player': room_player(p)}, exclude=p['id'])

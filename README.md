@@ -57,3 +57,31 @@ All added extra patients are fictional and are not assigned new diagnoses. Sourc
 ## Testing
 
 Automated Chromium browser tests covered desktop, smartphone portrait, smartphone landscape, 13 new city POIs, hospital entry/exit, six emergency beds, observation conversations, moving ambulance, local group mode, patient count, automatic question timeout, and a two-client WebSocket room including movement and hospital wing visibility. No physical iPhone/Android device testing was performed.
+
+
+## Walkable community facilities update
+- Community Pharmacy is now a walkable interior with staff conversations and medicine/stock clues
+- Public Health Hub is now a walkable interior with disease-specific laboratory test and specimen guidance
+- Sanitation and Water Office is now a walkable interior with drainage, cleanup, and water-condition clues
+- South City Health Center is now a walkable interior with heavily affected-house and medicine-follow-up clues
+- City-road fixes and ambulance road patrol improvements remain included
+
+
+## Additional walkable interiors
+- Community Evacuation Shelter is now a walkable interior with staff, sleeping-area notes, and shelter notice board clues
+- Community Learning Center is now a walkable interior with staff, session board, and resource shelves
+- Grand General Hospital laboratory remains part of the walkable hospital campus
+
+
+## City Life Plus update (school, market and hospital departments)
+
+- **Public Elementary School**: walk indoors, choose teachers, school nurse and registrar, investigate absence register and health board.
+- **Barangay Public Market**: walk indoors, speak to produce/food vendors and inspector, inspect food-stall and water-source leads.
+- **Grand General Hospital** now has six walkable departments from reception: Emergency Surveillance Ward, Observation Wing, Laboratory, Triage and Assessment, Nursing Station, and Hospital Records Office.
+- Hospital lab stations provide disease-specific simulated test and specimen notes; records office verifies bed assignments without showing case answers.
+- More reliable indoor tap-to-walk pathfinding avoids furniture obstacles in added rooms.
+- `server.py` now synchronizes the new hospital departments and facility presence among online players.
+- On GitHub, replace `index.html` and `server.py` in the existing repository, then commit. Render auto-deploys if enabled. Existing public URL remains the same.
+- Existing game state, story patient counts and case definitions were not edited.
+
+The market/school reports are fictional training clues, not confirmation of disease or actual stock/attendance statistics.

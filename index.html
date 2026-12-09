@@ -1384,14 +1384,14 @@ function showMap(focus){
  const cards=w.areas.map((a,i)=>`<button data-travel="${i}" class="${focus===i?'primary':''}"><b>DISTRICT ${String.fromCharCode(65+i)} - ${esc(a)}</b><div class="dots">${S.cases.slice(i*5,i*5+5).map((p,j)=>`<span class="dot ${statusClass(p)}">${i*5+j+1}</span>`).join('')}</div><small>${doneArea(i)}/5 completed</small></button>`).join('');
  const doors=w.cases.slice(S.area*5,S.area*5+5).map((c,i)=>`<button data-visit-door="${i}">Visit Patient ${S.area*5+i+1}: ${esc(c.name)} <small> / ${esc(buildingLabel(S.area,i,roomType(S.area*5+i)))}</small></button>`).join('');
  openModal('map','City map and transport',`<p>City Hall has the Mayor and health personnel; patient interviews are in residences, clinics and hospital wards.</p><div class="choices"><button class="primary" data-landmark="civic">CITY HALL - Mayor's Office</button><button class="primary" data-landmark="hospital">GENERAL HOSPITAL</button></div><h3>Travel between districts</h3><div class="choices">${cards}</div><h3>Visit patient buildings in this district</h3><div class="choices">${doors}</div>`,`<button id="mapClose" class="primary">Return to field</button>`);
- bindAll('[data-travel]',e=>{S.area=+e.dataset.travel;S.hq=false;S.ward=false;S.fromWard=false;S.room=null;S.x=480;S.y=273;autoRoute=null;save();closeModal();updateHUD()});
+ bindAll('[data-travel]',e=>{S.area=+e.dataset.travel;S.hq=false;S.ward=false;S.fromWard=false;S.room=null;S.facility=null;S.facility=null;S.x=480;S.y=273;autoRoute=null;save();closeModal();updateHUD()});
  bindAll('[data-visit-door]',e=>{
   const i=+e.dataset.visitDoor,index=S.area*5+i,b=patientBuilding(index),t={...door(b),kind:'door',i:index,label:'Visit patient '+(index+1)};
-  S.hq=false;S.ward=false;S.fromWard=false;S.room=null;S.x=480;S.y=273;autoRoute=null;save();closeModal();updateHUD();planTravel(t.x,t.y,t);
+  S.hq=false;S.ward=false;S.fromWard=false;S.room=null;S.facility=null;S.x=480;S.y=273;autoRoute=null;save();closeModal();updateHUD();planTravel(t.x,t.y,t);
  });
  bindAll('[data-landmark]',e=>{
   const civic=e.dataset.landmark==='civic',b=BUILDINGS[civic?0:2],t={...door(b),kind:civic?'cityhall':'door',i:2,label:civic?'Enter City Hall':'Enter General Hospital'};
-  S.area=0;S.hq=false;S.ward=false;S.fromWard=false;S.room=null;S.x=480;S.y=273;autoRoute=null;save();closeModal();updateHUD();planTravel(t.x,t.y,t);
+  S.area=0;S.hq=false;S.ward=false;S.fromWard=false;S.room=null;S.facility=null;S.x=480;S.y=273;autoRoute=null;save();closeModal();updateHUD();planTravel(t.x,t.y,t);
  });
  click('mapClose',()=>closeModal());
 }
@@ -1821,7 +1821,7 @@ function navigateToPatient(i){
  if(screen!=='game'||i<0||i>=20)return;
  if(S?.active&&progress(S.active.index).result===null)return toast('Finish the active classification first.');
  closeModal(true);if(typeof clearSelection==='function')clearSelection();keys.clear();
- S.hq=false;S.ward=false;S.fromWard=false;S.room=null;S.area=Math.floor(i/5);S.x=480;S.y=273;S.dir='down';
+ S.hq=false;S.ward=false;S.fromWard=false;S.room=null;S.facility=null;S.area=Math.floor(i/5);S.x=480;S.y=273;S.dir='down';
  const b=patientBuilding(i),d=door(b),t={...d,kind:'door',i,label:`Visit patient ${i+1}`};
  save();updateHUD();if(typeof planTravel==='function')planTravel(d.x,d.y,t);
  toast(`District ${String.fromCharCode(65+S.area)} · Patient ${i+1}. Use E/A when nearby.`);
@@ -2468,13 +2468,13 @@ targets=function(){
  return a;
 };
 function enterCampus(){
- clearSelection();keys.clear();S.ward=true;S.hq=false;S.room=null;S.fromWard=false;S.hospitalZone='lobby';S.wardEntrance='campus';S.x=480;S.y=437;S.dir='up';save();updateHUD();toast('General Hospital campus: choose Emergency, Observation or Laboratory.');
+ clearSelection();keys.clear();S.ward=true;S.hq=false;S.room=null;S.fromWard=false;S.hospitalZone='lobby';S.wardEntrance='campus';S.x=480;S.y=338;S.dir='up';save();updateHUD();toast('Hospital reception: choose Emergency, Observation, Laboratory, Triage, Nursing, or Records.');
 }
 const _cityOldEnterWard=enterWard;
-enterWard=function(i){_cityOldEnterWard(i);S.hospitalZone='lobby';S.x=480;S.y=437;save();updateHUD();};
+enterWard=function(i){_cityOldEnterWard(i);S.hospitalZone='lobby';S.x=480;S.y=338;save();updateHUD();};
 function changeHospitalZone(zone){
  if(!HOSPITAL_ZONE_DATA[zone])return;
- clearSelection();keys.clear();S.ward=true;S.hq=false;S.hospitalZone=zone;S.room=null;S.x=480;S.y=447;S.dir='up';save();updateHUD();toast(HOSPITAL_ZONE_DATA[zone].title);}
+ clearSelection();keys.clear();S.ward=true;S.hq=false;S.hospitalZone=zone;S.room=null;S.x=480;S.y=(zone==='lobby'?338:447);S.dir='up';save();updateHUD();toast(HOSPITAL_ZONE_DATA[zone].title);}
 const _cityOldExit=exitRoom;
 exitRoom=function(){
  if(S?.ward){
@@ -2541,9 +2541,12 @@ updateHUD=function(){
   const panel=$('casePanel');
   if(panel&&z!=='er'){
    const details={
-    lobby:['Hospital Reception','Choose the Emergency Ward to investigate six patients, or visit Observation and Laboratory. Talk with the receptionist, doctors, and other staff. Return outside through the marked exit.'],
+    lobby:['Hospital Reception','Choose Emergency, Observation, Laboratory, Triage, Nursing, or Records. Talk to the receptionist and hospital staff, then use the marked exit when ready.'],
     observation:['Observation and Recovery','Six fictional patients occupy these beds. You can talk with them, but their care does not count as the 20 surveillance investigations. Return to Reception to visit the Emergency Ward.'],
-    lab:['Specimen Laboratory','Talk to the laboratory staff or inspect specimen intake and document-checking stations. Review real surveillance case evidence in the patient investigation rooms.']
+    lab:['Specimen Laboratory','Talk to laboratory staff, inspect the specimen stations and explore laboratory test options relevant to this story.'],
+    triage:['Triage and Assessment','Talk to triage nurses, inspect the assessment board and refer to individual patient records before making surveillance classifications.'],
+    nurses:['Nursing Station','Speak with the shift team, examine the handover board and inspect supply coordination. No case answers are revealed here.'],
+    records:['Records Office','Review the fictional bed register and record-verification workstation. The complete case records remain available in patient investigations.']
    };
    panel.innerHTML='<div class="eyebrow">Hospital Campus</div><h3>'+esc(details[z][0])+'</h3><p class="muted">'+esc(details[z][1])+'</p><button id="hospitalHelpMap" class="full">Open City Map</button>';
    click('hospitalHelpMap',()=>showMap());
@@ -2678,7 +2681,7 @@ function safeCityArrival(p){return {x:p.doorX,y:p.doorY < p.y ? p.doorY-25:p.doo
 function safeCityArrival(p){return {x:p.doorX,y:p.doorY < p.y ? p.doorY-25:p.doorY+25}}
 function goToCityPoint(id,instant=false){
  const p=CITY_POI_BY_ID[id];if(!p||!S)return;
- if(inside()){S.hq=false;S.ward=false;S.room=null;S.fromWard=false;}
+ if(inside()){S.hq=false;S.ward=false;S.room=null;S.fromWard=false;S.facility=null;}
  if(instant){const spawn=safeCityArrival(p);S.x=spawn.x;S.y=spawn.y;S.dir='up';S.hospitalZone=null;clearSelection();save();updateHUD();toast(p.title+' - Press E/A to interact.');return;}
  const t=targets().find(q=>q.poiId===id);if(t){planTravel(t.x,t.y,t);toast('Heading to '+p.title+'.')}
 }
@@ -2698,7 +2701,7 @@ showMap=function(focus){_cityOldMap(focus);if(modal!=='map'||!$('dialogBody'))re
 };
 const _cityOldFieldGuide=openFieldGuide;
 openFieldGuide=function(){_cityOldFieldGuide();if($('dialogBody')){
- const div=document.createElement('div');div.className='mission-card';div.innerHTML='<b>Grand City update</b><p>The city has a new east medical district and a south community sector. The General Hospital contains Reception, Emergency Ward, Observation and Laboratory. The ambulance moves around the streets.</p><button id="grandGuideFromField" class="primary full">Grand City travel guide</button>';
+ const div=document.createElement('div');div.className='mission-card';div.innerHTML='<b>Grand City update</b><p>The city now has aligned roads, a larger east medical district, and interactive community facilities. The General Hospital contains Reception, Emergency Ward, Observation and Laboratory, while the ambulance now stays on the roads.</p><button id="grandGuideFromField" class="primary full">Grand City travel guide</button>';
  $('dialogBody').appendChild(div);click('grandGuideFromField',openGrandCityGuide);
  }};
 const _cityOldFieldPanel=fieldPanel;
@@ -2723,6 +2726,1009 @@ netReceive=function(m){
  const keepZone=S?.hospitalZone,keepEntrance=S?.wardEntrance;
  _cityOldNetReceive(m);
  if(m.type==='joined'&&S?.online&&S.ward){S.hospitalZone=keepZone||'er';S.wardEntrance=keepEntrance??2;}
+};
+
+
+
+/* FIELD OPERATIONS 9: Road alignment fixes + community facility interactions. */
+const CITY_POIS_V2 = [
+ {id:'campus',title:'Grand General Hospital',short:'General Hospital',x:1060,y:36,w:515,h:198,doorX:1318,doorY:245,color:'#497fa0',action:'hospital',info:'The enlarged hospital campus contains reception, the emergency surveillance ward, an observation wing, and a specimen laboratory.'},
+ {id:'depot',title:'Ambulance Response Station',short:'Ambulance Station',x:1603,y:55,w:266,h:174,doorX:1737,doorY:243,color:'#ae5352',action:'depot',info:'Speak with dispatch and watch the ambulance patrol on the roadway network.'},
+ {id:'lab',title:'Public Health Hub',short:'Health Hub',x:1041,y:419,w:281,h:123,doorX:1182,doorY:408,color:'#597b8c',action:'lab',info:'The Public Health Hub explains the laboratory tests and specimen types commonly used in the current disease world.'},
+ {id:'pharmacy',title:'Community Pharmacy',short:'Pharmacy',x:1368,y:419,w:186,h:123,doorX:1462,doorY:408,color:'#64a080',action:'pharmacy',info:'Pharmacy staff can tell you the most requested medicines and what tends to run low during the current disease situation.'},
+ {id:'school',title:'Public Elementary School',short:'School',x:1603,y:419,w:268,h:123,doorX:1737,doorY:408,color:'#b99559',action:'school',info:'School staff can share attendance and neighborhood observations when relevant.'},
+ {id:'market',title:'Barangay Public Market',short:'Public Market',x:44,y:598,w:284,h:158,doorX:186,doorY:769,color:'#b87c50',action:'market',info:'The market remains available for neighborhood observations and community clues.'},
+ {id:'library',title:'Community Learning Center',short:'Learning Center',x:639,y:598,w:284,h:158,doorX:781,doorY:769,color:'#8b7fba',action:'library',info:'Community education and training activities happen here.'},
+ {id:'clinic',title:'South City Health Center',short:'Health Center',x:640,y:873,w:281,h:147,doorX:783,doorY:859,color:'#60a08d',action:'clinic',info:'The Health Center can tell you which houses are most affected and whether patients have already taken medicines.'},
+ {id:'shelter',title:'Community Evacuation Shelter',short:'Evacuation Shelter',x:1105,y:581,w:285,h:158,doorX:1249,doorY:756,color:'#788fa2',action:'shelter',info:'The shelter offers weather-related community context.'},
+ {id:'transport',title:'Central Transport Terminal',short:'Transport Hub',x:1504,y:598,w:335,h:153,doorX:1672,doorY:762,color:'#8aab9a',action:'transport',info:'Transit staff may provide time-and-place details from travelers.'},
+ {id:'plaza',title:'Riverside Community Park',short:'Riverside Park',x:67,y:883,w:326,h:156,doorX:225,doorY:862,color:'#518962',action:'plaza',info:'A community green space for ambient observation.'},
+ {id:'warehouse',title:'Sanitation and Water Office',short:'Sanitation Office',x:1121,y:871,w:281,h:153,doorX:1262,doorY:858,color:'#75968e',action:'warehouse',info:'The office reports on drainage, cleanup activities and water conditions.'},
+ {id:'garden',title:'Community Gardens',short:'Gardens',x:1498,y:874,w:320,h:150,doorX:1654,doorY:856,color:'#6b9c66',action:'garden',info:'Gardeners can discuss environmental observations, but not diagnose disease.'}
+];
+const CITY_POI_BY_ID_V2 = Object.fromEntries(CITY_POIS_V2.map(p=>[p.id,p]));
+const CITY_AMBULANCE_PATH_V2 = [
+ {x:1125,y:304},{x:1845,y:304},{x:1845,y:804},{x:1066,y:804},{x:1066,y:994},{x:510,y:994},{x:510,y:804},{x:93,y:804},{x:93,y:576},{x:510,y:576},{x:510,y:804},{x:1066,y:804},{x:1066,y:576},{x:1845,y:576},{x:1845,y:304},{x:1125,y:304}
+];
+function drawCityTilesV2(g){
+ const wet=world().disease==='Leptospirosis';
+ rect(g,0,0,BIG_CITY.width,BIG_CITY.height,wet?'#6b8983':'#78b69a');
+ for(let y=0;y<BIG_CITY.height;y+=64)for(let x=0;x<BIG_CITY.width;x+=64){
+  if(x<960&&y<540)continue;
+  rect(g,x+3,y+3,57,56,wet?((x/64+y/64)%3?'#6e8e87':'#799790'):((x/64+y/64)%3?'#82bc9d':'#76af93'));
+ }
+ // Main roads.
+ rect(g,955,248,965,112,'#b8ad99'); rect(g,960,300,960,4,'#efe2bf');
+ rect(g,980,360,900,72,'#bfb3a0'); rect(g,992,394,878,4,'#efe2bf');
+ rect(g,0,764,1920,84,'#b5ab99'); rect(g,0,804,1920,4,'#efe2bf');
+ rect(g,452,532,116,548,'#c0b6a2'); rect(g,508,542,4,530,'#efe2bf');
+ rect(g,1006,246,118,834,'#bbb09f'); rect(g,1063,260,4,804,'#efe2bf');
+ rect(g,1806,246,114,834,'#b9ae9a'); rect(g,1860,260,4,804,'#efe2bf');
+ rect(g,0,540,570,72,'#bcb19f'); rect(g,12,574,546,4,'#efe2bf');
+ rect(g,955,540,965,72,'#bbc2b7'); rect(g,968,574,940,4,'#ece4c9');
+ // Crosswalks and curb cues.
+ for(let k=0;k<8;k++){
+  rect(g,1281+k*13,360,8,26,'#f4edd4');
+  rect(g,1448+k*11,432,7,21,'#f4edd4');
+  rect(g,1725+k*11,432,7,21,'#f4edd4');
+  rect(g,725+k*13,758,8,18,'#eee7cc');
+ }
+ for(let k=0;k<6;k++) rect(g,1627+k*12,760,7,22,'#eee7cf');
+ for(let x=74;x<1890;x+=92) rect(g,x,801,36,3,'#e9ddc3');
+ // District headers moved away from building labels.
+ rect(g,980,18,395,24,'#234d55'); textCanvas(g,'EAST MEDICAL DISTRICT',1177,35,'#fff6de',15);
+ rect(g,58,560,306,24,'#234d55'); textCanvas(g,'SOUTH COMMUNITY DISTRICT',211,577,'#fff6de',15);
+ rect(g,1170,560,304,24,'#234d55'); textCanvas(g,'CIVIC EXTENSION',1322,577,'#fff6de',15);
+ // East-side river and curb landscaping.
+ rect(g,1878,540,42,226,'#4c8c9a'); for(let y=553;y<756;y+=28){rect(g,1886,y,25,3,'#86c1c6');}
+}
+function drawCityPOIV2(g,p,t){
+ if(p.id==='plaza'||p.id==='garden'){
+  rect(g,p.x,p.y,p.w,p.h,p.id==='plaza'?'#559876':'#629d71');
+  rect(g,p.x+11,p.y+Math.floor(p.h/2)-10,p.w-22,22,'#d2c8a5');
+  rect(g,p.x+Math.floor(p.w/2)-10,p.y+12,20,p.h-24,'#d2c8a5');
+  for(let i=0;i<5;i++){tree(g,p.x+38+i*58,p.y+33+(i%2)*85)}
+  rect(g,p.x+p.w-81,p.y+44,57,41,'#74ada2');
+  rect(g,p.doorX-18,p.doorY-20,36,18,'#39585d'); textCanvas(g,p.short.toUpperCase(),p.doorX,p.doorY-8,'#f7f5e8',10);
+ } else {
+  drawBuilding(g,p.x,p.y,p.w,p.h,p.short.toUpperCase(),p.color,false);
+  if(p.id==='campus'){
+   rect(g,p.x+25,p.y+43,p.w-50,66,'#d8e8df'); for(let i=0;i<6;i++)rect(g,p.x+42+i*71,p.y+47,51,52,'#82b8c8');
+   rect(g,p.x+245,p.y+135,44,33,'#a94d59'); rect(g,p.x+258,p.y+145,18,11,'#f4f5e9'); rect(g,p.x+268,p.y+140,5,22,'#f4f5e9');
+  }
+  if(p.id==='depot'){
+   rect(g,p.x+45,p.y+73,172,69,'#dfe5db'); rect(g,p.x+57,p.y+79,148,49,'#4c7481');
+   rect(g,p.x+91,p.y+92,18,31,'#f4f1e5'); rect(g,p.x+87,p.y+104,27,8,'#f4f1e5');
+  }
+  if(p.id==='lab'){rect(g,p.x+92,p.y+39,96,13,'#dce9e6'); textCanvas(g,'LAB TESTS',p.x+140,p.y+49,'#3f5e69',10);}
+  if(p.id==='pharmacy'){rect(g,p.x+52,p.y+39,80,13,'#dce9e6'); textCanvas(g,'MEDICINES',p.x+92,p.y+49,'#3f5e69',10);}
+  if(p.id==='clinic'){rect(g,p.x+83,p.y+40,116,13,'#dce9e6'); textCanvas(g,'CASE CLUSTERS',p.x+141,p.y+50,'#3f5e69',10);}
+  if(p.id==='warehouse'){rect(g,p.x+65,p.y+40,150,13,'#dce9e6'); textCanvas(g,'WATER + DRAINAGE',p.x+140,p.y+50,'#3f5e69',10);}
+ }
+ // Footpath and entry placard.
+ rect(g,p.doorX-26,p.doorY-14,52,26,'#d2c5a6');
+ marker(g,p.doorX,p.doorY-10,p.id==='campus'?'H':p.id==='depot'?'A':(p.id==='pharmacy'?'P':p.id==='lab'?'L':p.id==='clinic'?'C':p.id==='warehouse'?'W':'i'),' ',t);
+}
+function ambulanceAtV2(t){
+ const speed=prefs.effects==='reduced'?52:88;
+ const lengths=[]; let total=0;
+ for(let i=0;i<CITY_AMBULANCE_PATH_V2.length-1;i++){
+  const a=CITY_AMBULANCE_PATH_V2[i],b=CITY_AMBULANCE_PATH_V2[i+1],d=Math.hypot(b.x-a.x,b.y-a.y); lengths.push(d); total+=d;
+ }
+ let distance=((t-AMBULANCE_START)/1000*speed+total)%total;
+ for(let i=0;i<lengths.length;i++){
+  if(distance<=lengths[i]){const a=CITY_AMBULANCE_PATH_V2[i],b=CITY_AMBULANCE_PATH_V2[i+1],f=distance/lengths[i]; return {x:a.x+(b.x-a.x)*f,y:a.y+(b.y-a.y)*f,dir:Math.atan2(b.y-a.y,b.x-a.x)};}
+  distance-=lengths[i];
+ }
+ return {x:1125,y:304,dir:0};
+}
+function drawAmbulanceV2(g,t){
+ const p=ambulanceAtV2(t); g.save(); g.translate(p.x,p.y); g.rotate(p.dir);
+ rect(g,-35,-17,73,34,'#243e45'); rect(g,-40,-24,79,42,'#f4f2eb'); rect(g,-39,-22,79,7,'#d5e6e8'); rect(g,-38,-3,75,10,'#c45158');
+ rect(g,9,-22,22,14,'#88b8ca'); rect(g,-29,-22,24,14,'#b0d2d9');
+ rect(g,-33,-30,12,7,Math.floor(t/290)%2?'#ed676a':'#b4ddfa'); rect(g,-14,-30,12,7,Math.floor(t/290)%2?'#b4ddfa':'#ed676a');
+ rect(g,-23,-11,9,20,'#c94956'); rect(g,-28,-6,19,9,'#c94956');
+ for(let x of [-24,23]){rect(g,x-7,-25,14,5,'#25353c');rect(g,x-7,20,14,5,'#25353c');}
+ g.restore();
+}
+outdoor=function(g,t){drawCityTilesV2(g); CITY_POIS_V2.forEach(p=>drawCityPOIV2(g,p,t)); _cityLegacyOutdoor(g,t); drawAmbulanceV2(g,t);};
+
+function diseaseScenarioKey(){
+ const d=(world().disease||'').toLowerCase();
+ if(d.includes('dengue')) return 'dengue';
+ if(d.includes('lepto')) return 'leptospirosis';
+ if(d.includes('rabies')) return 'rabies';
+ if(d.includes('measles')) return 'measles';
+ if(d.includes('influenza')||d.includes('flu')||d.includes('covid')||d.includes('respir')) return 'respiratory';
+ if(d.includes('cholera')||d.includes('typhoid')||d.includes('diarr')||d.includes('hepa')||d.includes('food')||d.includes('water')) return 'foodwater';
+ if(world().category===0) return 'vector';
+ if(world().category===1) return 'foodwater';
+ if(world().category===2) return 'respiratory';
+ if(world().category===3) return 'vpd';
+ return 'general';
+}
+function diseaseFacilityNotes(){
+ switch(diseaseScenarioKey()){
+  case 'dengue': return {
+   pharmacy:{mostUsed:'Paracetamol tablets or syrup, oral rehydration solution, and mosquito repellents are the most requested items.', lowStock:'Paracetamol and oral rehydration salts are running low because many families are buying them for fever cases.', talk:'The pharmacist says many households are asking about fever control and hydration, and they keep reminding buyers to avoid self-medicating with inappropriate pain relievers.'},
+   lab:{title:'Available tests for dengue', tests:['Dengue NS1 antigen for early compatible illness.','Dengue IgM serology for probable classification when appropriate.','RT-PCR or other confirmatory dengue testing where available.','CBC and platelet count may support clinical care, but they do not replace confirmatory surveillance evidence.'], specimens:'Common specimens: serum or blood samples collected with correct labeling and timing.'},
+   sanitation:{drainage:'Several roadside drains are slow-moving after rain, and inspectors found water collecting in containers and roof gutters.', cleanup:'Cleanup teams are removing discarded cans, tires, and other mosquito-breeding containers from the most crowded blocks.', water:'Water supply is generally safe, but uncovered storage drums are common around homes.'},
+   clinic:{houses:'The Health Center reports repeated fever consultations from the houses nearest the school lane and the residences close to the market-side drainage canal.', medicine:'Several households already gave paracetamol and oral fluids. A few patients sought consultation only after 2–3 days of fever.'}
+  };
+  case 'leptospirosis': return {
+   pharmacy:{mostUsed:'Doxycycline is the most asked-about medicine, along with paracetamol and oral rehydration supplies.', lowStock:'Doxycycline capsules are the item most likely to run low after flooding because many residents ask about leptospirosis prevention or treatment.', talk:'The pharmacy staff says customers often ask whether flood exposure is risky and whether early consultation is needed for fever, calf pain, or weakness.'},
+   lab:{title:'Available tests for leptospirosis', tests:['Leptospira IgM serology or rapid serologic testing when indicated.','PCR where available, especially early in the illness.', 'Referral or confirmatory MAT through higher-level laboratories when required by protocol.', 'Renal function tests and urinalysis may support clinical assessment but do not by themselves confirm surveillance classification.'], specimens:'Common specimens: blood or serum, and in some settings urine, with correct timing and transport.'},
+   sanitation:{drainage:'Floodwater is draining slowly in the low-lying streets, and some canals still have muddy overflow.', cleanup:'Cleanup crews are clearing silt, garbage, and animal waste from alleys that were submerged during the recent rain.', water:'Several households reported turbid water and possible contamination of wells or stored water after the flood.'},
+   clinic:{houses:'The Health Center says the most affected houses are those near the flooded alley and the households that stayed longest in ankle-deep or knee-deep water.', medicine:'Some residents already took doxycycline or amoxicillin after consultation, but others only used paracetamol and delayed seeking care.'}
+  };
+  case 'rabies': return {
+   pharmacy:{mostUsed:'Wound-cleaning supplies, antiseptics, dressings, and paracetamol are the most common requests.', lowStock:'Dressings and antiseptic solution are the items most likely to run low after several bite incidents. Anti-rabies vaccine is referred to designated bite centers.', talk:'The staff reminds clients to wash bite wounds immediately and to go to a bite treatment center instead of relying on pharmacy supplies alone.'},
+   lab:{title:'Available laboratory pathways for rabies', tests:['Animal observation and referral records are important after an exposure.','Specialized tests such as RT-PCR or fluorescent antibody testing are done in referral settings, not in ordinary community pharmacies.', 'Human or animal rabies confirmation follows specialized reference laboratory processes.'], specimens:'Exposure documentation and referral records are often the first operational steps.'},
+   sanitation:{drainage:'Drainage is not the main issue here, but sanitation staff have noted areas where stray animals gather around waste.', cleanup:'Garbage collection and control of food waste help reduce stray animal congregation.', water:'No major water-quality alert is currently driving the investigation.'},
+   clinic:{houses:'The Health Center notes more bite reports around the houses near the park and transport side streets where roaming dogs are commonly seen.', medicine:'Some patients already washed wounds and received the first vaccine dose at a bite center; others only cleaned the wound at home.'}
+  };
+  case 'foodwater': return {
+   pharmacy:{mostUsed:'Oral rehydration solution, zinc for children when appropriate, antipyretics, and basic gastrointestinal symptom relief are the most requested items.', lowStock:'Oral rehydration products tend to run low first when many households report vomiting or diarrhea.', talk:'Pharmacy staff say many customers ask about safe drinking water, dehydration, and what symptoms should prompt consultation.'},
+   lab:{title:'Available food- and water-borne disease tests', tests:['Stool examination and stool culture when indicated.','Disease-specific rapid tests or serology depending on the current syndrome and protocols.', 'Water sampling or environmental testing may guide response but does not classify a patient case by itself.'], specimens:'Common specimens: stool or rectal swab, and in selected cases blood or water samples.'},
+   sanitation:{drainage:'Inspectors are checking areas with poor drainage, overflow, and runoff near food stalls.', cleanup:'Market and neighborhood cleanup teams are intensifying waste disposal and food-area disinfection.', water:'Water staff are monitoring chlorination, turbidity, and household storage safety.'},
+   clinic:{houses:'The Health Center sees the heaviest clustering among houses sharing the same water source or those near the market and food stalls.', medicine:'Many patients already used oral rehydration solution and antipyretics; a few were given antibiotics only after consultation.'}
+  };
+  case 'respiratory': return {
+   pharmacy:{mostUsed:'Paracetamol, cough and cold symptom relievers, masks, and oral fluids are the most requested items.', lowStock:'Face masks and antipyretics are the items most likely to sell quickly during respiratory clusters.', talk:'The staff says many people ask about fever, cough, and when they should isolate or seek testing.'},
+   lab:{title:'Available respiratory disease tests', tests:['Nasopharyngeal or oropharyngeal swab testing such as antigen tests or PCR depending on the disease story.', 'Selected serology or culture pathways when relevant to the current pathogen.', 'Supportive diagnostics may help care but do not replace the surveillance case definition.'], specimens:'Common specimens: respiratory swabs, and in some diseases blood or other targeted specimens.'},
+   sanitation:{drainage:'Drainage is not the main issue, but ventilation and crowding concerns have been noted in enclosed community spaces.', cleanup:'Facility cleaning teams increased disinfection of shared surfaces and high-contact areas.', water:'No major water-quality warning is driving the current respiratory investigation.'},
+   clinic:{houses:'The Health Center reports more symptomatic households in the closely spaced homes and among families with school-aged children.', medicine:'Several homes already used paracetamol and cough remedies, and some patients were advised to isolate or wear masks.'}
+  };
+  case 'measles':
+  case 'vpd': return {
+   pharmacy:{mostUsed:'Paracetamol, oral fluids, vitamin supplementation where advised, and basic supportive supplies are commonly requested.', lowStock:'Paracetamol syrup and masks are the items most often depleted during vaccine-preventable disease clusters.', talk:'The pharmacist says families frequently ask whether rash-and-fever patients should stay home and when to seek vaccination or consultation.'},
+   lab:{title:'Available vaccine-preventable disease tests', tests:['Serology or PCR depends on the disease story, such as measles serology/PCR or other disease-specific testing.', 'Specimen timing and correct reporting are important for confirmation.', 'Vaccination history remains epidemiologically important even when laboratory testing is pending.'], specimens:'Common specimens vary by disease and may include serum, throat swab, stool, or other targeted samples.'},
+   sanitation:{drainage:'Drainage issues are not the main driver, but shared community spaces are being assessed for crowding and hygiene.', cleanup:'Cleaning and infection-control reminders are being reinforced in schools and households.', water:'No specific water alert is central to the current vaccine-preventable disease scenario.'},
+   clinic:{houses:'The Health Center identifies clusters in houses with unvaccinated or partially vaccinated household members and around nearby school routes.', medicine:'Most families used paracetamol and fluids first; several also asked about vaccination catch-up and isolation.'}
+  };
+  default: return {
+   pharmacy:{mostUsed:'Paracetamol, oral fluids, and simple symptom-relief medicines are the most common requests.', lowStock:'Common fever medicines are the first to run low when many households are sick.', talk:'The pharmacist says community members are mainly asking which symptoms matter most and when they should go for consultation.'},
+   lab:{title:'Available laboratory support', tests:['Disease-specific confirmatory tests vary according to the case definition for the selected story.', 'Specimen collection, labeling, and reporting must match the current disease protocol.', 'Supportive clinical tests do not automatically equal surveillance confirmation.'], specimens:'Specimen type depends on the disease under investigation.'},
+   sanitation:{drainage:'Staff are checking drainage concerns in the most frequently visited blocks.', cleanup:'Routine cleanup and environmental control activities are ongoing.', water:'Water-condition monitoring continues in community collection and storage areas.'},
+   clinic:{houses:'The Health Center can point you to the houses reporting repeated similar symptoms in the current disease story.', medicine:'Some households already used basic supportive medicines, while others waited for formal assessment.'}
+  };
+ }
+}
+function renderBulletList(items){return `<ul>${items.map(v=>`<li>${esc(v)}</li>`).join('')}</ul>`;}
+function openPharmacyDialogue(p){
+ const info=diseaseFacilityNotes().pharmacy;
+ openModal('pharmacy',p.title,
+  `<div class="eyebrow">COMMUNITY PHARMACY / ${esc(world().disease)}</div><p>A pharmacy staff member smiles and asks, <b>"Are you going to buy, or just conversation?"</b></p><div class="choices"><button id="pharmacyBuy">Buy / ask about medicines</button><button id="pharmacyTalk">Just conversation</button></div><p class="muted">This building now provides disease-specific community medicine clues.</p>`,
+  `<button id="pharmacyBack">Back to the street</button>`);
+ click('pharmacyBuy',()=>openModal('pharmacy-buy','Pharmacy purchase and stock notes',`<div class="eyebrow">MEDICINE REQUESTS</div><p><b>Most used:</b> ${esc(info.mostUsed)}</p><p><b>Common shortage:</b> ${esc(info.lowStock)}</p><div class="evidence"><h3>Reminder</h3><p>Community purchase patterns are operational clues. They do not confirm a surveillance case by themselves.</p></div>`,`<button id="pharmacyReturn" class="primary">Back to Pharmacy</button>`));
+ setTimeout(()=>click('pharmacyReturn',()=>openPharmacyDialogue(p)),0);
+ click('pharmacyTalk',()=>openModal('pharmacy-talk','Pharmacy conversation',`<div class="eyebrow">STAFF CONVERSATION</div><p>${esc(info.talk)}</p><div class="evidence"><p>The staff can help you understand what the neighborhood has been experiencing, but patient classification still depends on the official case definition.</p></div>`,`<button id="pharmacyTalkReturn" class="primary">Back to Pharmacy</button>`));
+ setTimeout(()=>click('pharmacyTalkReturn',()=>openPharmacyDialogue(p)),0);
+ click('pharmacyBack',()=>closeModal());
+}
+function openPublicHealthHub(p){
+ const info=diseaseFacilityNotes().lab;
+ openModal('healthhub',p.title,
+  `<div class="eyebrow">PUBLIC HEALTH HUB / ${esc(world().disease)}</div><p><b>${esc(info.title)}</b></p>${renderBulletList(info.tests)}<div class="evidence"><h3>Specimen note</h3><p>${esc(info.specimens)}</p></div><p class="muted">Laboratory evidence should always be interpreted together with the current case definition.</p>`,
+  `<button id="hubBack" class="primary">Back to the street</button>`);
+ click('hubBack',()=>closeModal());
+}
+function openSanitationOffice(p){
+ const info=diseaseFacilityNotes().sanitation;
+ openModal('sanitation',p.title,
+  `<div class="eyebrow">SANITATION AND WATER OFFICE</div><div class="evidence"><h3>Drainage</h3><p>${esc(info.drainage)}</p></div><div class="evidence"><h3>Cleanup activities</h3><p>${esc(info.cleanup)}</p></div><div class="evidence"><h3>Water conditions</h3><p>${esc(info.water)}</p></div><p class="muted">These are environmental and response clues. They help guide investigation but do not automatically classify a patient.</p>`,
+  `<button id="sanBack" class="primary">Back to the street</button>`);
+ click('sanBack',()=>closeModal());
+}
+function openHealthCenter(p){
+ const info=diseaseFacilityNotes().clinic;
+ openModal('clinic',p.title,
+  `<div class="eyebrow">HEALTH CENTER / COMMUNITY FOLLOW-UP</div><div class="evidence"><h3>Houses most affected</h3><p>${esc(info.houses)}</p></div><div class="evidence"><h3>Medicine already taken</h3><p>${esc(info.medicine)}</p></div><p class="muted">Use these leads to decide which houses and patient stories deserve closer follow-up.</p>`,
+  `<button id="clinicBack" class="primary">Back to the street</button>`);
+ click('clinicBack',()=>closeModal());
+}
+const _facilityPrevOpenCityPlace = openCityPlace;
+openCityPlace=function(p){
+ const place=CITY_POI_BY_ID_V2[p?.id]||p;
+ if(!place) return _facilityPrevOpenCityPlace(p);
+ if(place.id==='pharmacy') return openPharmacyDialogue(place);
+ if(place.id==='lab') return openPublicHealthHub(place);
+ if(place.id==='warehouse') return openSanitationOffice(place);
+ if(place.id==='clinic') return openHealthCenter(place);
+ const isWet=world().disease==='Leptospirosis',isAnimal=world().disease==='Rabies';
+ const extra=place.id==='shelter'&&isWet?'Staff report muddy floors and recent flooding; assess patient-specific exposure histories.': place.id==='garden'&&isAnimal?'Residents may report dog or cat contact. An animal sighting alone does not indicate rabies.':'';
+ openModal('place',place.title,`<div class="eyebrow">CITY DISCOVERY / ${esc(world().disease)}</div><p>${esc(place.info)}</p>${extra?`<div class="evidence"><p>${esc(extra)}</p></div>`:''}<p class="muted">You can talk to the residents outside and continue any patient investigation in any order.</p>`,`<button id="placeGo" class="primary">Back to the street</button>`); click('placeGo',()=>closeModal());
+};
+const _facilityPrevActivate = activateTarget;
+activateTarget=function(t){
+ if(t&&t.kind==='city-place') return openCityPlace(CITY_POI_BY_ID_V2[t.poiId]||CITY_POI_BY_ID[t.poiId]);
+ return _facilityPrevActivate(t);
+};
+const _facilityPrevTargets = targets;
+targets=function(){
+ const a=_facilityPrevTargets();
+ if(!S||inside()) return a;
+ const filtered=a.filter(q=>!['hospital-campus','ambulance-station','city-place'].includes(q.kind));
+ CITY_POIS_V2.forEach(p=>filtered.push({kind:p.action==='hospital'?'hospital-campus':p.action==='depot'?'ambulance-station':'city-place',poiId:p.id,x:p.doorX,y:p.doorY,label:(p.action==='hospital'?'Enter ':p.action==='depot'?'Visit ':['pharmacy','lab','clinic','warehouse'].includes(p.id)?'Enter ':'Explore ')+p.title}));
+ return filtered;
+};
+collides=function(x,y){
+ if(!S||inside()) return _cityOldCollides(x,y);
+ if(x<18||x>BIG_CITY.width-18||y<22||y>BIG_CITY.height-18) return true;
+ if(x<960&&y<540){
+  if(BUILDINGS.some(b=>x>b.x-9&&x<b.x+b.w+9&&y>b.y-5&&y<b.y+b.h+8)) return true;
+  if(S.area===0){const b=PATIENT_ONE_HOME; if(x>b.x-9&&x<b.x+b.w+9&&y>b.y-5&&y<b.y+b.h+8) return true;}
+ }
+ return CITY_POIS_V2.some(p=>p.id!=='plaza'&&p.id!=='garden'&&x>p.x-8&&x<p.x+p.w+8&&y>p.y-6&&y<p.y+p.h+7);
+};
+function safeCityArrivalV2(p){return {x:p.doorX,y:p.doorY < p.y ? p.doorY-25 : p.doorY+25};}
+goToCityPoint=function(id,instant=false){
+ const p=CITY_POI_BY_ID_V2[id]||CITY_POI_BY_ID[id]; if(!p||!S) return;
+ if(inside()){S.hq=false;S.ward=false;S.room=null;S.fromWard=false;S.facility=null;}
+ if(instant){const spawn=safeCityArrivalV2(p); S.x=spawn.x; S.y=spawn.y; S.dir='up'; S.hospitalZone=null; clearSelection(); save(); updateHUD(); toast(p.title+' - Press E/A to interact.'); return;}
+ const t=targets().find(q=>q.poiId===id); if(t){planTravel(t.x,t.y,t); toast('Heading to '+p.title+'.');}
+};
+openGrandCityGuide=function(){
+ if(!S||screen!=='game')return;
+ if(S.active&&S.cases[S.active.index].result===null)return toast('Complete the active timed classification first.');
+ const list=CITY_POIS_V2.map(p=>`<button data-city-poi="${p.id}"><b>${esc(p.title)}</b><small> - ${esc(p.info.slice(0,96))}</small></button>`).join('');
+ openModal('cityguide','Grand City Travel Guide',`<div class="eyebrow">FIELD OPERATIONS | EXPANDED CITY</div><p>The roads and entry points have been aligned for smoother movement. The ambulance now stays on the roadway. Several community facilities also provide disease-specific clues.</p><div class="choices">${list}</div><p class="muted">New interactive buildings: Community Pharmacy, Public Health Hub, Sanitation and Water Office, and South City Health Center.</p>`,`<button id="cityGuideClose" class="primary">Back to exploration</button>`);
+ bindAll('[data-city-poi]',el=>{const id=el.dataset.cityPoi; closeModal(true); if(inside()){S.hq=false;S.ward=false;S.room=null;S.fromWard=false;S.facility=null;}
+  const target=CITY_POI_BY_ID_V2[id]||CITY_POI_BY_ID[id]; const spawn=safeCityArrivalV2(target); S.x=spawn.x; S.y=spawn.y; clearSelection(); save(); updateHUD(); toast('Arrived near '+target.title+'. Press E/A to interact.');});
+ click('cityGuideClose',()=>closeModal());
+};
+showMap=(function(prev){return function(focus){prev(focus); if(modal!=='map'||!$('dialogBody'))return; const btn=$('openGrandGuide'); if(btn)btn.textContent='Explore City Landmarks, roads & facilities';};})(showMap);
+openAmbulanceServices=function(){
+ const pos=ambulanceAtV2(performance.now());
+ openModal('ambulance','Ambulance Response Station',`<div class="eyebrow">CITY EMERGENCY TRANSPORT</div><h3>Ambulance on patrol</h3><p>The emergency response vehicle is following the road network and is currently near (${Math.round(pos.x)}, ${Math.round(pos.y)}).</p><p>Paramedics can help you travel between landmarks. Transport is for navigation only and does not replace clinical triage or case classification.</p><div class="choices"><button id="ambulanceToHospital">Go to hospital reception</button><button id="ambulanceToCivic">Go to City Hall</button><button id="ambulanceToMarket">Visit the public market</button></div>`,`<button id="ambulanceReturn" class="primary">Continue walking</button>`);
+ click('ambulanceToHospital',()=>{closeModal(true); enterCampus();});
+ click('ambulanceToCivic',()=>{closeModal(true); S.area=0; enterCityHall();});
+ click('ambulanceToMarket',()=>{closeModal(true); goToCityPoint('market',true);});
+ click('ambulanceReturn',()=>closeModal());
+};
+
+
+
+/* FIELD OPERATIONS 10: fully walkable facility interiors. */
+const FACILITY_ROOM_THEMES={pharmacy:'#67a686',lab:'#6d8da3',warehouse:'#7d9b8f',clinic:'#62a090'};
+const FACILITY_LAYOUTS={
+ pharmacy:{title:'COMMUNITY PHARMACY',subtitle:'MEDICINES / COUNSELING / STOCK MONITORING',staff:[['pharm-head','Pharmacist Celia','Pharmacist',222,209,'#eff2e5',4,true],['pharm-aide','Aide Marco','Pharmacy Assistant',716,209,'#c7d9ef',2,true]],stations:[{id:'pharm-counter',x:235,y:360,label:'Prescription counter',title:'Prescription counter'},{id:'pharm-shelf',x:713,y:352,label:'Medicine shelves',title:'Medicine shelves'}],blocks:[{x:104,y:132,w:248,h:54},{x:589,y:132,w:252,h:54},{x:125,y:314,w:216,h:42},{x:609,y:305,w:216,h:56}]},
+ lab:{title:'PUBLIC HEALTH HUB',subtitle:'LABORATORY TESTS / SPECIMENS / SURVEILLANCE SUPPORT',staff:[['lab-chief','MedTech Lara','Medical Technologist',222,210,'#ebf1e8',5,true],['lab-surv','Officer Nica','Surveillance Officer',715,210,'#d6e3f2',1,true]],stations:[{id:'lab-board',x:220,y:358,label:'Testing board',title:'Testing board'},{id:'lab-specimen',x:720,y:356,label:'Specimen desk',title:'Specimen desk'}],blocks:[{x:112,y:132,w:238,h:54},{x:592,y:132,w:244,h:54},{x:114,y:312,w:232,h:49},{x:593,y:312,w:238,h:49}]},
+ warehouse:{title:'SANITATION AND WATER OFFICE',subtitle:'DRAINAGE / CLEANUP ACTIVITIES / WATER CONDITIONS',staff:[['san-engineer','Engr. Joel','Sanitation Engineer',230,210,'#eef0e2',6,true],['san-water','Inspector Mira','Water Inspector',707,210,'#d6e8de',3,true]],stations:[{id:'san-map',x:232,y:358,label:'Drainage map',title:'Drainage map'},{id:'san-waterboard',x:710,y:358,label:'Water status board',title:'Water status board'}],blocks:[{x:111,y:131,w:239,h:54},{x:590,y:131,w:243,h:54},{x:111,y:311,w:235,h:48},{x:592,y:311,w:239,h:48}]},
+ clinic:{title:'SOUTH CITY HEALTH CENTER',subtitle:'HOUSEHOLD CLUSTERS / MEDICINE FOLLOW-UP / CONSULTATION NOTES',staff:[['clinic-nurse','Nurse Bea','Health Center Nurse',225,210,'#edf2e5',1,true],['clinic-bhw','BHW Mara','Barangay Health Worker',711,210,'#dbc39c',3,true]],stations:[{id:'clinic-board',x:222,y:358,label:'Cluster board',title:'Cluster board'},{id:'clinic-log',x:712,y:358,label:'Medicine log',title:'Medicine log'}],blocks:[{x:113,y:132,w:238,h:54},{x:594,y:132,w:238,h:54},{x:112,y:312,w:236,h:49},{x:594,y:312,w:238,h:49}]}
+};
+const FACILITY_POI_TO_ID={pharmacy:'pharmacy',lab:'lab',warehouse:'warehouse',clinic:'clinic'};
+let facilityChatState=null;
+const _walkPrevScenePeopleKey=scenePeopleKey;
+scenePeopleKey=function(){
+ if(S?.facility) return `${S.world}:${S.area}:facility-${S.facility}`;
+ return _walkPrevScenePeopleKey();
+};
+const _walkPrevIndoors=indoors;
+indoors=function(){return Boolean(S&&(S.facility||S.hq||S.ward||S.room!==null));};
+inside=function(){return indoors();};
+function currentFacility(){return S?.facility?FACILITY_LAYOUTS[S.facility]:null;}
+function facilityNPCs(){
+ const f=currentFacility(); if(!f) return [];
+ return f.staff.map(args=>makePerson(...args));
+}
+const _walkPrevPeopleInScene=peopleInScene;
+peopleInScene=function(){
+ if(S?.facility){const key=scenePeopleKey(); if(peopleCache.has(key)) return peopleCache.get(key); const a=facilityNPCs(); peopleCache.set(key,a); return a;}
+ return _walkPrevPeopleInScene();
+};
+function enterFacility(id){
+ const f=FACILITY_LAYOUTS[id]; if(!S||!f) return;
+ clearSelection(); keys.clear(); autoRoute=null; S.facility=id; S.hq=false; S.ward=false; S.fromWard=false; S.room=null; S.x=480; S.y=449; S.dir='up';
+ sfx('door'); save(); updateHUD(); toast(f.title+': walk around and talk to the staff.');
+}
+function exitFacility(){
+ if(!S?.facility) return;
+ const poi=CITY_POI_BY_ID_V2[S.facility]||CITY_POI_BY_ID[S.facility];
+ const spawn=safeCityArrivalV2(poi);
+ S.facility=null; S.hq=false; S.ward=false; S.room=null; S.fromWard=false; S.x=spawn.x; S.y=spawn.y; S.dir=spawn.y<poi.y?'down':'up';
+ clearSelection(); keys.clear(); autoRoute=null; sfx('door'); save(); updateHUD(); toast('You stepped back outside.');
+}
+function facilityBlocks(){ const f=currentFacility(); return f?f.blocks:[]; }
+function drawFacilityRoom(g,t){
+ const f=currentFacility(); if(!f) return;
+ rect(g,0,0,960,540,'#34505b'); rect(g,24,24,912,492,'#e7e2d2');
+ for(let x=32;x<930;x+=38)for(let y=80;y<514;y+=38)rect(g,x,y,36,36,(x+y)%3?'#ece6d6':'#e1dbc8');
+ rect(g,24,24,912,54,FACILITY_ROOM_THEMES[S.facility]||'#6f8998'); rect(g,30,31,900,7,'#adc3c8');
+ textCanvas(g,f.title,480,56,'#faf6e7',19); textCanvas(g,f.subtitle,480,95,'#325056',12);
+ // counters, shelves, and boards
+ if(S.facility==='pharmacy'){
+   rect(g,92,122,272,74,'#d7e3d9'); rect(g,600,122,254,74,'#d7e3d9');
+   for(let i=0;i<5;i++)rect(g,122+i*42,132,24,44,['#b8d2d0','#dcb798','#a7c299','#d8c7a4','#c19faa'][i%5]);
+   for(let i=0;i<4;i++)rect(g,632+i*44,132,25,44,['#c0d2db','#ecd6a8','#a7c398','#d9ad88'][i%4]);
+   rect(g,118,309,232,51,'#9a7d5d'); rect(g,607,302,224,58,'#a08564');
+   textCanvas(g,'MOST REQUESTED MEDICINES',234,118,'#2f5057',12); textCanvas(g,'STOCK + COUNSELING',721,118,'#2f5057',12);
+ }
+ if(S.facility==='lab'){
+   rect(g,104,123,256,74,'#d4e0e1'); rect(g,598,123,246,74,'#d6e4e2');
+   rect(g,117,309,230,55,'#859dac'); rect(g,599,309,238,55,'#8ea1ad');
+   rect(g,150,139,34,30,'#7ab4c4'); rect(g,196,139,32,30,'#c95f69'); rect(g,242,139,30,30,'#a3c992');
+   rect(g,648,141,44,24,'#e8f0e6'); rect(g,701,141,44,24,'#e8f0e6');
+   textCanvas(g,'AVAILABLE TESTS',230,118,'#2f5057',12); textCanvas(g,'SPECIMEN HANDLING',718,118,'#2f5057',12);
+ }
+ if(S.facility==='warehouse'){
+   rect(g,103,123,254,72,'#dce3d9'); rect(g,595,123,248,72,'#dce3d9');
+   rect(g,118,308,228,54,'#95a89e'); rect(g,598,308,242,54,'#93a8a2');
+   rect(g,145,139,170,18,'#7ea1ab'); rect(g,150,161,160,18,'#7ea1ab');
+   rect(g,635,137,22,34,'#7eb3b7'); rect(g,665,137,22,34,'#adc780'); rect(g,695,137,22,34,'#d5c28b');
+   textCanvas(g,'DRAINAGE',230,118,'#2f5057',12); textCanvas(g,'WATER STATUS',720,118,'#2f5057',12);
+ }
+ if(S.facility==='clinic'){
+   rect(g,105,123,254,72,'#dae7e0'); rect(g,597,123,246,72,'#dae6e0');
+   rect(g,117,309,232,54,'#8ab09e'); rect(g,600,309,240,54,'#93b1a1');
+   rect(g,149,138,24,24,'#c95e67'); rect(g,182,138,24,24,'#87c0c4'); rect(g,215,138,24,24,'#d7c28c'); rect(g,248,138,24,24,'#a9cb93');
+   rect(g,635,139,155,20,'#e5efe8'); rect(g,635,164,155,20,'#e5efe8');
+   textCanvas(g,'AFFECTED HOUSES',231,118,'#2f5057',12); textCanvas(g,'MEDICINE FOLLOW-UP',720,118,'#2f5057',12);
+ }
+ // labels and interaction markers
+ currentFacility().stations.forEach((s,idx)=>{ marker(g,s.x,s.y-22,idx===0?'i':'?', '',t); tag(g,s.label.toUpperCase(),s.x,s.y+16,'#32545c'); });
+ drawSceneNPCs(g,t);
+ rect(g,443,500,74,38,'#947658'); tag(g,'EXIT - E / A',480,496,'#345761');
+}
+function facilityInfo(kind){
+ const notes=diseaseFacilityNotes();
+ if(S?.facility==='pharmacy'){
+   if(kind==='pharm-counter') return {title:'Prescription counter',html:`<div class="eyebrow">COMMUNITY PHARMACY / ${esc(world().disease)}</div><p><b>Most used medicines:</b> ${esc(notes.pharmacy.mostUsed)}</p><p><b>Common shortage:</b> ${esc(notes.pharmacy.lowStock)}</p><p class="muted">Operational clue only: community purchasing patterns do not confirm a patient case by themselves.</p>`, note:notes.pharmacy.mostUsed+' '+notes.pharmacy.lowStock};
+   return {title:'Medicine shelves',html:`<div class="eyebrow">PHARMACY COUNSELING</div><p>${esc(notes.pharmacy.talk)}</p><p class="muted">A staff member still asks: <b>"Are you going to buy, or just conversation?"</b></p>`, note:notes.pharmacy.talk};
+ }
+ if(S?.facility==='lab'){
+   if(kind==='lab-board') return {title:'Testing board',html:`<div class="eyebrow">PUBLIC HEALTH HUB</div><p><b>${esc(notes.lab.title)}</b></p>${renderBulletList(notes.lab.tests)}<div class="evidence"><h3>Specimen note</h3><p>${esc(notes.lab.specimens)}</p></div>`, note:notes.lab.title+' '+notes.lab.specimens};
+   return {title:'Specimen desk',html:`<div class="eyebrow">SPECIMEN HANDLING</div><p>${esc(notes.lab.specimens)}</p><p class="muted">Laboratory results must still be interpreted together with the current case definition.</p>`, note:notes.lab.specimens};
+ }
+ if(S?.facility==='warehouse'){
+   if(kind==='san-map') return {title:'Drainage map',html:`<div class="eyebrow">SANITATION AND WATER OFFICE</div><div class="evidence"><h3>Drainage</h3><p>${esc(notes.sanitation.drainage)}</p></div><div class="evidence"><h3>Cleanup</h3><p>${esc(notes.sanitation.cleanup)}</p></div>`, note:notes.sanitation.drainage+' '+notes.sanitation.cleanup};
+   return {title:'Water status board',html:`<div class="eyebrow">WATER CONDITIONS</div><div class="evidence"><h3>Water status</h3><p>${esc(notes.sanitation.water)}</p></div><p class="muted">Environmental clues guide field response but do not automatically classify a patient.</p>`, note:notes.sanitation.water};
+ }
+ if(S?.facility==='clinic'){
+   if(kind==='clinic-board') return {title:'Cluster board',html:`<div class="eyebrow">HEALTH CENTER CLUSTER REPORT</div><div class="evidence"><h3>Houses most affected</h3><p>${esc(notes.clinic.houses)}</p></div>`, note:notes.clinic.houses};
+   return {title:'Medicine log',html:`<div class="eyebrow">HEALTH CENTER MEDICINE FOLLOW-UP</div><div class="evidence"><h3>Medicine already taken</h3><p>${esc(notes.clinic.medicine)}</p></div>`, note:notes.clinic.medicine};
+ }
+ return {title:'Facility note',html:'<p>No additional note.</p>',note:''};
+}
+function recordFacilityLead(topic,statement){
+ if(!S||!statement) return; S.communityNotes=S.communityNotes||[]; const key=scenePeopleKey()+':'+topic;
+ if(!S.communityNotes.some(v=>v.key===key)){ S.communityNotes.push({key,who:currentFacility().title,statement,area:S.area,topic}); save(); }
+}
+function openFacilityStation(kind){
+ const info=facilityInfo(kind); recordFacilityLead(kind,info.note);
+ openModal('facility-station',info.title,info.html,`<button id="facilityStationClose" class="primary">Continue exploring</button>`); click('facilityStationClose',()=>closeModal());
+}
+function facilityOptions(n){
+ const notes=diseaseFacilityNotes();
+ switch(n.id){
+  case 'pharm-head': return [
+   {id:'used',ask:'What medicine is most used around here?',reply:notes.pharmacy.mostUsed,record:true},
+   {id:'stock',ask:'What tends to run low or out of stock?',reply:notes.pharmacy.lowStock,record:true},
+   {id:'advice',ask:'What are people asking you about?',reply:notes.pharmacy.talk,record:true},
+   {id:'buy',ask:'Are you going to buy or just conversation?',reply:'The pharmacist smiles and says, “Either is fine. If you are buying, I can help with available stock. If you are here for field work, I can tell you what the community has been asking about.”'}
+  ];
+  case 'pharm-aide': return [
+   {id:'counter',ask:'What do customers usually request first?',reply:notes.pharmacy.mostUsed,record:true},
+   {id:'crowd',ask:'Has it been busy today?',reply:'Yes. Many people stop to ask about fever, body pain, hydration, or whether they should already seek consultation.'},
+   {id:'stock',ask:'What item are you monitoring closely?',reply:notes.pharmacy.lowStock,record:true}
+  ];
+  case 'lab-chief': return [
+   {id:'tests',ask:'What laboratory tests are available for this disease world?',reply:notes.lab.tests.join(' '),record:true},
+   {id:'specimen',ask:'What specimen do you usually need?',reply:notes.lab.specimens,record:true},
+   {id:'meaning',ask:'How should I use the lab result?',reply:'Use it together with the case definition and the patient’s own clinical and epidemiologic findings. A lab note alone is not the whole investigation.'}
+  ];
+  case 'lab-surv': return [
+   {id:'workflow',ask:'How does the Public Health Hub help the investigation?',reply:'We connect field findings, specimen handling, reporting, and interpretation so the surveillance team can classify cases correctly.'},
+   {id:'tests2',ask:'Can you summarize the available tests?',reply:notes.lab.title+'. '+notes.lab.tests.join(' '),record:true},
+   {id:'specimen2',ask:'Any specimen handling reminder?',reply:notes.lab.specimens,record:true}
+  ];
+  case 'san-engineer': return [
+   {id:'drain',ask:'What is the drainage situation?',reply:notes.sanitation.drainage,record:true},
+   {id:'cleanup',ask:'What cleanup activities are ongoing?',reply:notes.sanitation.cleanup,record:true},
+   {id:'water',ask:'What are the current water conditions?',reply:notes.sanitation.water,record:true}
+  ];
+  case 'san-water': return [
+   {id:'hazards',ask:'Which environmental hazards concern you most?',reply:notes.sanitation.drainage+' '+notes.sanitation.water,record:true},
+   {id:'response',ask:'What is your office doing now?',reply:notes.sanitation.cleanup,record:true},
+   {id:'coord',ask:'How does this help disease surveillance?',reply:'These observations point us to possible exposure settings and which neighborhoods need faster field follow-up.'}
+  ];
+  case 'clinic-nurse': return [
+   {id:'houses',ask:'Which houses are heavily affected?',reply:notes.clinic.houses,record:true},
+   {id:'meds',ask:'Have the patients already taken medicine?',reply:notes.clinic.medicine,record:true},
+   {id:'followup',ask:'What should I do with this clue?',reply:'Use the household pattern to decide which residences deserve priority follow-up, then compare each patient’s findings with the case definition.'}
+  ];
+  case 'clinic-bhw': return [
+   {id:'house2',ask:'Which homes are you monitoring closely?',reply:notes.clinic.houses,record:true},
+   {id:'med2',ask:'What have families already given to sick members?',reply:notes.clinic.medicine,record:true},
+   {id:'visit',ask:'How do you support the investigation?',reply:'I help identify households, check whether medicines were already taken, and encourage early consultation when symptoms are concerning.'}
+  ];
+  default: return [{id:'hello',ask:'How is work going today?',reply:'We are supporting the city investigation as best we can.'}];
+ }
+}
+function talkToFacilityPerson(id,question='welcome'){
+ const n=peopleInScene().find(v=>v.id===id); if(!n) return;
+ const options=facilityOptions(n); const key=scenePeopleKey()+':'+n.id;
+ if(!facilityChatState || facilityChatState.key!==key || question==='welcome') facilityChatState={key,lines:[{speaker:n.name,text:`Welcome to the ${currentFacility().title.toLowerCase()}. Ask whatever you need for your field investigation.`}]};
+ if(question!=='welcome'){
+   const item=options.find(v=>v.id===question); if(item){ facilityChatState.lines.push({speaker:'YOU',text:item.ask},{speaker:n.name,text:item.reply}); if(item.record) recordFacilityLead(n.id+':'+item.id,item.reply); }
+ }
+ const lines=facilityChatState.lines.slice(-6).map(line=>`<div class="npc-line ${line.speaker==='YOU'?'npc-player-line':'npc-resident-line'}"><span class="npc-speaker">${esc(line.speaker)}</span><p>${esc(line.text)}</p></div>`).join('');
+ const buttons=options.map(entry=>`<button data-facility-ask="${esc(entry.id)}">${esc(entry.ask)}</button>`).join('');
+ openModal('facility-npc',`${n.name} · ${n.role}`,`<div class="eyebrow">${esc(currentFacility().title)} · ${esc(world().disease)}</div><div class="npc-chat-log">${lines}</div><h3 class="npc-ask-heading">What would you like to ask?</h3><div class="choices npc-chat-choices">${buttons}</div><p class="muted">These answers provide community and operational clues that can support your field investigation.</p>`,`<button id="endFacilityNPC" class="primary">End conversation</button>`);
+ const log=document.querySelector('.npc-chat-log'); if(log&&question!=='welcome') log.scrollTop=log.scrollHeight;
+ bindAll('[data-facility-ask]',el=>talkToFacilityPerson(id,el.dataset.facilityAsk)); click('endFacilityNPC',()=>{facilityChatState=null; closeModal();});
+}
+const _walkPrevTargets=targets;
+targets=function(){
+ if(S?.facility){
+  const people=peopleInScene().map(n=>({x:n.x,y:n.y,kind:'facility-npc',npcId:n.id,label:'Talk to '+n.name}));
+  const stationTargets=currentFacility().stations.map(s=>({x:s.x,y:s.y,kind:'facility-station',stationId:s.id,label:s.title}));
+  return [...people,...stationTargets,{x:480,y:507,kind:'facility-exit',label:'Exit to the street'}];
+ }
+ return _walkPrevTargets();
+};
+const _walkPrevActivate=activateTarget;
+activateTarget=function(t){
+ if(S?.facility){
+  if(!t||screen!=='game'||modal) return; selectedTargetKey=targetKey(t);
+  if(t.kind==='facility-npc') return talkToFacilityPerson(t.npcId);
+  if(t.kind==='facility-station') return openFacilityStation(t.stationId);
+  if(t.kind==='facility-exit') return exitFacility();
+ }
+ if(t&&t.kind==='city-place'&&FACILITY_POI_TO_ID[t.poiId]) return enterFacility(FACILITY_POI_TO_ID[t.poiId]);
+ return _walkPrevActivate(t);
+};
+const _walkPrevCollides=collides;
+collides=function(x,y){
+ if(S?.facility){
+  if(x<48||x>912||y<87||y>518) return true;
+  return facilityBlocks().some(b=>x>b.x&&x<b.x+b.w&&y>b.y&&y<b.y+b.h);
+ }
+ return _walkPrevCollides(x,y);
+};
+const _walkPrevExitRoom=exitRoom;
+exitRoom=function(){ if(S?.facility) return exitFacility(); return _walkPrevExitRoom(); };
+const _walkPrevRequestExit=requestExit;
+requestExit=function(){ if(S?.facility){ if(modal){closeModal(); if(modal) return;} return exitFacility(); } return _walkPrevRequestExit(); };
+const _walkPrevDraw=draw;
+draw=function(t){
+ if(screen!=='game'||!S||!ctx) return; const g=worldCtx||ctx; g.imageSmoothingEnabled=false;
+ if(S.facility) drawFacilityRoom(g,t); else if(S.hq)civicRoom(g,t); else if(S.ward)hospitalWard(g,t); else if(S.room!==null)room(g,t); else outdoor(g,t);
+ sprite(g,S.x,S.y,S.character,Math.floor(t/165),(keys.size>0||!!autoRoute)&&!modal,S.dir,1.1);
+ const n=nearest(); let label;
+ if(n&&!modal){g.strokeStyle='#ffe1a1';g.lineWidth=3;g.beginPath();g.arc(n.x,n.y-7,30,0,Math.PI*2);g.stroke(); label='E / A: '+n.label+'  ·  Tab to choose another';}
+ else if(S.facility) label='Talk to staff, inspect the room, or exit at the bottom.';
+ else if(S.hq) label='Talk to the Mayor or staff. Exit is at the bottom.';
+ else if(S.ward) label=(S.hospitalZone==='lobby'?'Choose a department or staff member, or exit the hospital.':S.hospitalZone==='er'?'Choose any of the six patient beds or return to Reception.':'Talk to staff, inspect stations, or return to Reception.');
+ else if(S.room!==null) label='Choose patient, witness, records or environment in any order.';
+ else label='Talk to walking people, explore houses, or inspect environmental clues.';
+ if($('prompt')) $('prompt').textContent=label;
+ if($('backBtn')) $('backBtn').textContent=inside()?'B - Exit':'B - Menu';
+ if($('actionBtn')) $('actionBtn').title=n?'Interact: '+n.label:'Approach a person or door to interact';
+ if($('exitQuick')) $('exitQuick').style.display=inside()?'block':'none';
+ if($('chooseQuick')) $('chooseQuick').style.display='block';
+ presentMap();
+};
+const _walkPrevTargetKey=targetKey;
+targetKey=function(t){ return t.kind+':'+(t.stationId??t.poiId??t.npcId??t.clueId??t.caseIndex??t.i??t.name??'main'); };
+openGrandCityGuide=(function(prev){ return function(){ prev(); setTimeout(()=>{ const body=$('dialogBody'); if(!body||modal!=='cityguide') return; const msg=document.createElement('p'); msg.className='muted'; msg.textContent='Tip: Community Pharmacy, Public Health Hub, Sanitation and Water Office, and South City Health Center are now fully walkable interiors.'; body.appendChild(msg); },0); }; })(openGrandCityGuide);
+
+
+
+/* FIELD OPERATIONS 11: walkable shelter and learning center, with hospital lab continuity. */
+FACILITY_ROOM_THEMES.shelter='#8095a7';
+FACILITY_ROOM_THEMES.library='#8d80bc';
+FACILITY_LAYOUTS.shelter={title:'COMMUNITY EVACUATION SHELTER',subtitle:'DISPLACED FAMILIES / TEMPORARY SLEEPING AREA / RELIEF MONITORING',staff:[['shelter-head','Shelter Manager Lino','Shelter Manager',224,210,'#eef0e4',4,true],['shelter-relief','Relief Aide Jessa','Relief Aide',712,210,'#d7e2ef',2,true]],stations:[{id:'shelter-cots',x:225,y:360,label:'Sleeping area',title:'Sleeping area'},{id:'shelter-board',x:713,y:360,label:'Shelter notice board',title:'Shelter notice board'}],blocks:[{x:103,y:132,w:254,h:56},{x:591,y:132,w:249,h:56},{x:113,y:304,w:232,h:62},{x:600,y:307,w:231,h:57}]};
+FACILITY_LAYOUTS.library={title:'COMMUNITY LEARNING CENTER',subtitle:'HEALTH EDUCATION / TRAINING / COMMUNITY BRIEFINGS',staff:[['learn-trainer','Teacher Alma','Community Trainer',224,210,'#edf2e3',5,true],['learn-volunteer','Volunteer Nico','Learning Center Volunteer',713,210,'#d6d1ef',1,true]],stations:[{id:'learn-board',x:227,y:358,label:'Session board',title:'Session board'},{id:'learn-shelf',x:712,y:358,label:'Resource shelves',title:'Resource shelves'}],blocks:[{x:103,y:132,w:252,h:56},{x:593,y:132,w:244,h:56},{x:112,y:309,w:233,h:52},{x:598,y:309,w:234,h:52}]};
+FACILITY_POI_TO_ID.shelter='shelter';
+FACILITY_POI_TO_ID.library='library';
+function additionalFacilityNotes(){
+ switch(diseaseScenarioKey()){
+  case 'dengue': return {
+   shelter:{sleeping:'Several families from low-lying blocks slept here after heavy rain. Some reported mosquito exposure during the evening and stagnant water around their homes before transfer.', board:'The shelter log shows fever concerns among a few evacuees, but staff remind you that clustering in one place does not confirm dengue without patient-specific findings.'},
+   library:{board:'The learning center recently hosted a community session on mosquito-breeding control, covering container cleanup, covering water storage, and early consultation for fever.', shelf:'Available materials focus on mosquito control, warning signs, hydration, and household source reduction.'}
+  };
+  case 'leptospirosis': return {
+   shelter:{sleeping:'Many displaced residents mention wading through floodwater before arrival. Staff note muddy footwear, wet belongings, and prolonged flood exposure among several families.', board:'The shelter board records recent flooding, overnight stays, and repeated reminders to wash, dry, and seek care early for fever, calf pain, or weakness after water exposure.'},
+   library:{board:'The learning center used its sessions to explain flood-related risks, protective boots, wound care, and when to seek consultation for possible leptospirosis.', shelf:'Resource materials emphasize flood exposure history, animal urine contamination risk, and early medical consultation.'}
+  };
+  case 'rabies': return {
+   shelter:{sleeping:'Only a few families are staying here, but staff mention children playing with stray dogs around the perimeter before being asked to keep away.', board:'Shelter reminders emphasize avoiding unfamiliar animals, washing bite wounds immediately, and going to a bite treatment center.'},
+   library:{board:'Recent sessions discussed responsible pet ownership, animal-bite first aid, and the importance of referral for post-exposure prophylaxis.', shelf:'The shelves include posters on wound washing, pet vaccination, and bite-reporting pathways.'}
+  };
+  case 'foodwater': return {
+   shelter:{sleeping:'Families staying here often share meals and water points, so staff are careful about food hygiene and safe drinking water practices.', board:'The board lists reminders on handwashing, safe water, proper waste disposal, and reporting vomiting or diarrhea early.'},
+   library:{board:'The center recently taught households about boiling or treating water, hand hygiene, and safe food preparation during outbreaks.', shelf:'Resource materials focus on oral rehydration, dehydration warning signs, sanitation, and clean water practices.'}
+  };
+  case 'respiratory': return {
+   shelter:{sleeping:'The shelter manager says crowding and close sleeping arrangements make cough etiquette, masking, and spacing especially important.', board:'Posted reminders highlight masking, ventilation, hand hygiene, and staying apart when symptomatic.'},
+   library:{board:'Education sessions recently covered cough etiquette, masking, isolation guidance, and when to seek testing or consultation.', shelf:'The available materials emphasize respiratory hygiene, symptom monitoring, and protecting household contacts.'}
+  };
+  case 'measles':
+  case 'vpd': return {
+   shelter:{sleeping:'Families here include several children, so staff are alert to fever-and-rash illnesses and vaccination history during crowding situations.', board:'The notice board reminds families to report fever and rash early, minimize close contact when sick, and check immunization status.'},
+   library:{board:'Sessions at the learning center focused on vaccination catch-up, isolation of rash-and-fever illness, and recognizing symptoms that need consultation.', shelf:'Printed materials emphasize immunization, symptom recognition, and preventing spread in group settings.'}
+  };
+  default: return {
+   shelter:{sleeping:'The shelter offers general observations about crowding, temporary stays, and household displacement that may help you understand the setting.', board:'The notice board lists shelter reminders, general health concerns, and where residents were temporarily assigned.'},
+   library:{board:'The learning center holds community health sessions and keeps track of which educational topics were recently discussed.', shelf:'The shelves contain general health-education materials relevant to the current disease story.'}
+  };
+ }
+}
+const _prevAdditionalFacilityInfo=facilityInfo;
+facilityInfo=function(kind){
+ const extra=additionalFacilityNotes();
+ if(S?.facility==='shelter'){
+   if(kind==='shelter-cots') return {title:'Sleeping area',html:`<div class="eyebrow">COMMUNITY EVACUATION SHELTER</div><div class="evidence"><h3>Sleeping area note</h3><p>${esc(extra.shelter.sleeping)}</p></div><p class="muted">A shared shelter context may suggest possible exposure settings, but it does not classify an individual case by itself.</p>`, note:extra.shelter.sleeping};
+   return {title:'Shelter notice board',html:`<div class="eyebrow">SHELTER NOTICE BOARD</div><div class="evidence"><h3>Operational notes</h3><p>${esc(extra.shelter.board)}</p></div>`, note:extra.shelter.board};
+ }
+ if(S?.facility==='library'){
+   if(kind==='learn-board') return {title:'Session board',html:`<div class="eyebrow">COMMUNITY LEARNING CENTER</div><div class="evidence"><h3>Recent sessions</h3><p>${esc(extra.library.board)}</p></div>`, note:extra.library.board};
+   return {title:'Resource shelves',html:`<div class="eyebrow">RESOURCE SHELVES</div><div class="evidence"><h3>Available materials</h3><p>${esc(extra.library.shelf)}</p></div>`, note:extra.library.shelf};
+ }
+ return _prevAdditionalFacilityInfo(kind);
+};
+const _prevFacilityOptions=facilityOptions;
+facilityOptions=function(n){
+ const extra=additionalFacilityNotes();
+ switch(n.id){
+  case 'shelter-head': return [
+   {id:'families',ask:'What have the families here been dealing with?',reply:extra.shelter.sleeping,record:true},
+   {id:'notes',ask:'What important reminders are on the shelter board?',reply:extra.shelter.board,record:true},
+   {id:'support',ask:'How can the shelter help the investigation?',reply:'We can explain how residents arrived, where they stayed, and what broad conditions they faced, but each patient still needs their own clinical and epidemiologic assessment.'}
+  ];
+  case 'shelter-relief': return [
+   {id:'observed',ask:'What have you noticed among the evacuees?',reply:extra.shelter.sleeping,record:true},
+   {id:'brief',ask:'What health reminders do you repeat most often?',reply:extra.shelter.board,record:true},
+   {id:'flow',ask:'Has the shelter been crowded?',reply:'Crowding changes day by day. Shared space can help explain contact or exposure opportunities, but it still does not replace patient-level investigation.'}
+  ];
+  case 'learn-trainer': return [
+   {id:'session',ask:'What health session did you recently conduct?',reply:extra.library.board,record:true},
+   {id:'materials',ask:'What learning materials do you keep here?',reply:extra.library.shelf,record:true},
+   {id:'value',ask:'How does this center help surveillance work?',reply:'Health education shapes what residents know, what symptoms they recognize, and how quickly they seek care, which can influence what you hear during interviews.'}
+  ];
+  case 'learn-volunteer': return [
+   {id:'board',ask:'What are people currently reading on the board?',reply:extra.library.board,record:true},
+   {id:'shelf',ask:'Which materials are used most often?',reply:extra.library.shelf,record:true},
+   {id:'traffic',ask:'Who usually comes here?',reply:'Residents, students, and community volunteers pass through often, especially when there is a briefing, health class, or neighborhood meeting.'}
+  ];
+ }
+ return _prevFacilityOptions(n);
+};
+const _prevDrawFacilityRoom=drawFacilityRoom;
+drawFacilityRoom=function(g,t){
+ if(!(S?.facility==='shelter'||S?.facility==='library')) return _prevDrawFacilityRoom(g,t);
+ const f=currentFacility(); if(!f) return;
+ rect(g,0,0,960,540,'#34505b'); rect(g,24,24,912,492,'#e7e2d2');
+ for(let x=32;x<930;x+=38)for(let y=80;y<514;y+=38)rect(g,x,y,36,36,(x+y)%3?'#ece6d6':'#e1dbc8');
+ rect(g,24,24,912,54,FACILITY_ROOM_THEMES[S.facility]||'#6f8998'); rect(g,30,31,900,7,'#adc3c8');
+ textCanvas(g,f.title,480,56,'#faf6e7',19); textCanvas(g,f.subtitle,480,95,'#325056',12);
+ if(S.facility==='shelter'){
+   // cot areas and supply board
+   for(let i=0;i<4;i++){ rect(g,125+i*50,140,36,20,'#8eaec0'); rect(g,122+i*50,160,42,14,'#d7ddcd'); }
+   for(let i=0;i<4;i++){ rect(g,605+i*52,140,38,20,'#94afb8'); rect(g,602+i*52,160,44,14,'#d8dfce'); }
+   rect(g,112,304,234,64,'#a88e74'); rect(g,594,304,240,60,'#8b9fb0');
+   rect(g,618,314,70,36,'#e8ece7'); rect(g,699,314,70,36,'#e8ece7');
+   textCanvas(g,'RESTING COTS',234,118,'#2f5057',12); textCanvas(g,'SHELTER BOARD',714,118,'#2f5057',12);
+   rect(g,150,328,46,18,'#d9e0ce'); rect(g,206,328,46,18,'#d9e0ce'); rect(g,262,328,46,18,'#d9e0ce');
+ }
+ if(S.facility==='library'){
+   rect(g,110,123,245,74,'#dfd9ef'); rect(g,596,123,238,74,'#e2ddef');
+   for(let i=0;i<4;i++)rect(g,132+i*50,136,34,40,['#c39e7f','#9cb7d9','#a5c79d','#d8c38d'][i%4]);
+   for(let i=0;i<5;i++)rect(g,621+i*36,136,24,45,['#9fb4d6','#dbb98c','#abc996','#c89bb0','#d7c88f'][i%5]);
+   rect(g,113,309,233,54,'#917ec1'); rect(g,600,309,233,54,'#9a8ac8');
+   textCanvas(g,'SESSION BOARD',230,118,'#2f5057',12); textCanvas(g,'RESOURCE SHELVES',715,118,'#2f5057',12);
+   rect(g,140,323,178,24,'#eae7f3'); rect(g,623,320,20,28,'#f3efe8'); rect(g,651,320,20,28,'#f3efe8'); rect(g,679,320,20,28,'#f3efe8'); rect(g,707,320,20,28,'#f3efe8');
+ }
+ currentFacility().stations.forEach((s,idx)=>{ marker(g,s.x,s.y-22,idx===0?'i':'?', '',t); tag(g,s.label.toUpperCase(),s.x,s.y+16,'#32545c'); });
+ drawSceneNPCs(g,t); rect(g,443,500,74,38,'#947658'); tag(g,'EXIT - E / A',480,496,'#345761');
+};
+const _prevFieldGuide2=openGrandCityGuide;
+openGrandCityGuide=function(){ _prevFieldGuide2(); setTimeout(()=>{ const body=$('dialogBody'); if(!body||modal!=='cityguide') return; if(body.textContent.includes('Learning Center')) return; const msg=document.createElement('p'); msg.className='muted'; msg.textContent='More walkable interiors added: the Community Evacuation Shelter and Community Learning Center, while the Grand General Hospital laboratory remains part of the walkable hospital campus.'; body.appendChild(msg); },0); };
+
+
+/* FIELD OPERATIONS 12: School + Market exploration, and hospital triage, nursing, records. */
+FACILITY_ROOM_THEMES.school='#b88b55';
+FACILITY_ROOM_THEMES.market='#b47a54';
+FACILITY_LAYOUTS.school={
+ title:'PUBLIC ELEMENTARY SCHOOL',subtitle:'ATTENDANCE / SCHOOL CLINIC / HEALTH EDUCATION',
+ staff:[
+  ['school-teacher','Teacher Amihan','Classroom Teacher',230,213,'#eea87b',10,true],
+  ['school-nurse','Nurse Teresita','School Nurse',709,213,'#e3f0e7',13,true],
+  ['school-registrar','Registrar Noel','School Registrar',486,318,'#739eae',14,false]
+ ],
+ stations:[{id:'school-attendance',x:225,y:377,label:'Attendance ledger',title:'Inspect attendance ledger'},
+           {id:'school-clinic-board',x:728,y:377,label:'School health board',title:'Review school health board'}],
+ blocks:[{x:106,y:130,w:249,h:60},{x:591,y:130,w:256,h:60},
+         {x:126,y:316,w:210,h:57},{x:616,y:316,w:219,h:57}]
+};
+FACILITY_LAYOUTS.market={
+ title:'BARANGAY PUBLIC MARKET',subtitle:'FOOD STALLS / WATER SOURCES / COMMUNITY OBSERVATIONS',
+ staff:[
+  ['market-vendor','Aling Belen','Produce Vendor',220,213,'#e7aa80',11,true],
+  ['market-food','Kuya Rodel','Food Stall Vendor',714,213,'#92baac',12,true],
+  ['market-inspector','Inspector Salma','Sanitation Inspector',479,300,'#b4a2d0',14,false]
+ ],
+ stations:[{id:'market-food-stall',x:221,y:378,label:'Food inspection',title:'Inspect food stall'},
+           {id:'market-water-point',x:720,y:378,label:'Water supply point',title:'Inspect market water point'}],
+ blocks:[{x:105,y:129,w:247,h:61},{x:594,y:129,w:247,h:61},
+         {x:120,y:315,w:222,h:57},{x:611,y:315,w:230,h:57}]
+};
+FACILITY_POI_TO_ID.school='school';
+FACILITY_POI_TO_ID.market='market';
+function schoolMarketIntel(){
+ const disease=world().disease;
+ const category=world().category;
+ switch(diseaseScenarioKey()){
+ case 'dengue':return {
+  attendance:'The school office reports several students absent with fever from homes near water-storage containers. Teachers have not verified diagnoses.',
+  schoolHealth:'The school nurse is encouraging families to seek assessment for fever, watch for warning signs, and remove standing water around homes and school grounds.',
+  marketFood:'Vendors report intermittent fever-related absences. A sanitation volunteer found uncovered drums and discarded containers that may collect rainwater.',
+  marketWater:'Market workers noticed puddles and uncovered water containers after rain. These can support mosquito breeding but do not establish that a person has dengue.'
+ };
+ case 'leptospirosis':return {
+  attendance:'A few students from the low-lying street missed classes after the recent flood. Some reportedly waded through muddy water, but diagnoses are unverified.',
+  schoolHealth:'The nurse has advised staff and families to seek medical assessment if fever or muscle pain develops after floodwater exposure.',
+  marketFood:'Vendors observed muddy deliveries and rats near overflowing bins after the flood; sanitation cleanup has been requested.',
+  marketWater:'Runoff from drainage channels has left muddy standing water behind stalls. Exposure details must be collected for each patient.'
+ };
+ case 'rabies':return {
+  attendance:'Teachers report concern about roaming dogs near a shortcut used by pupils, with no confirmed illness established by this observation.',
+  schoolHealth:'The nurse discusses immediate wound washing and prompt referral to an animal-bite treatment center when a student reports a bite or scratch.',
+  marketFood:'Vendors have observed several dogs and cats gathering around unattended food waste. Animal presence alone is not evidence of rabies.',
+  marketWater:'No disease-specific drinking-water concern is known; waste disposal around water points can still attract roaming animals.'
+ };
+ case 'foodwater':return {
+  attendance:'Several students were absent after reports of vomiting or diarrhea. Staff are checking whether they shared meals or drinking-water sources.',
+  schoolHealth:'The school nurse is reviewing handwashing arrangements, safe drinking water, and signs of dehydration.',
+  marketFood:'The inspector is interviewing food vendors about shared ingredients, preparation temperatures, sanitation, and reported gastrointestinal illness.',
+  marketWater:'Workers are checking whether drinking-water containers are covered and whether wastewater can contaminate food preparation areas.'
+ };
+ case 'respiratory':return {
+  attendance:'Teachers report a short rise in absences for cough and fever, but those symptoms alone cannot establish a particular respiratory disease.',
+  schoolHealth:'The nurse has been reinforcing ventilation, respiratory etiquette, hand hygiene, and when symptomatic pupils should seek assessment.',
+  marketFood:'Several vendors report coughs among customers during a busy period; routine respiratory precautions remain important.',
+  marketWater:'The water supply is not the main concern for this respiratory story. Staff are reviewing crowding and handwashing access.'
+ };
+ case 'measles':
+ case 'vpd':return {
+  attendance:'The school is reviewing reported fever-and-rash absences and whether affected students have a documented vaccination history.',
+  schoolHealth:'The school nurse is coordinating with the health center about immunization records and appropriate referral when a notifiable disease is suspected.',
+  marketFood:'Market staff have been reminded that symptoms must be verified and that public health teams may need contact or exposure histories.',
+  marketWater:'No water-source finding alone establishes the selected vaccine-preventable disease. Handwashing facilities remain part of basic prevention.'
+ };
+ default:return {
+  attendance:`Attendance records show a few absences for mixed reasons; the school has not confirmed any ${disease} cases from the register alone.`,
+  schoolHealth:'The school health desk helps pupils and families recognize symptoms that need assessment and coordinates with local health staff.',
+  marketFood:'Vendors are continuing routine operations while sharing appropriate time-and-place observations with the health team.',
+  marketWater:'The inspector is reviewing the cleanliness and safety of shared water points; environmental reports are leads, not patient diagnoses.'
+ };
+ }
+}
+const _expPriorFacilityInfo=facilityInfo;
+facilityInfo=function(kind){
+ if(S?.facility==='school'||S?.facility==='market'){
+  const facts=schoolMarketIntel();
+  const info={
+   'school-attendance':['School attendance ledger',facts.attendance],
+   'school-clinic-board':['School health board',facts.schoolHealth],
+   'market-food-stall':['Food stall inspection',facts.marketFood],
+   'market-water-point':['Market water supply',facts.marketWater]
+  }[kind];
+  if(info)return {title:info[0],html:`<div class="eyebrow">${esc(currentFacility().title)} / ${esc(world().disease)}</div><div class="evidence"><h3>${esc(info[0])}</h3><p>${esc(info[1])}</p></div><p class="muted">This is a simulated field observation. Verify the relevant history directly with each patient before classification.</p>`,note:info[1]};
+ }
+ return _expPriorFacilityInfo(kind);
+};
+const _expPriorFacilityOptions=facilityOptions;
+facilityOptions=function(n){
+ const info=schoolMarketIntel();
+ const choices={
+  'school-teacher':[
+   {id:'absences',ask:'Have pupils been absent for similar symptoms?',reply:info.attendance,record:true},
+   {id:'class',ask:'What has been happening at school lately?',reply:'We have lessons, a reading program, and a parent meeting this week. A few absences need follow-up, but not everyone is sick.'},
+   {id:'health',ask:'Who coordinates school health questions?',reply:'Nurse Teresita is at the school health desk. The attendance records are also posted at the ledger station.'}
+  ],
+  'school-nurse':[
+   {id:'advice',ask:'What health issues are you watching for?',reply:info.schoolHealth,record:true},
+   {id:'family',ask:'How do you follow up on absent students?',reply:'We contact guardians where appropriate and work with the health center. An absence is a lead, not a confirmed case.'},
+   {id:'day',ask:'How is your shift going?',reply:'Mostly routine checks, handwashing reminders, and answering parents’ questions.'}
+  ],
+  'school-registrar':[
+   {id:'log',ask:'Can you summarize the attendance register?',reply:info.attendance,record:true},
+   {id:'privacy',ask:'Can I see everyone’s private information?',reply:'Only the fictional training record is displayed here. Individual medical details must be verified through proper case investigations.'},
+   {id:'day',ask:'What are you working on today?',reply:'I am organizing classroom forms and helping a parent find the correct office.'}
+  ],
+  'market-vendor':[
+   {id:'stall',ask:'Have you seen anything unusual around the stalls?',reply:info.marketFood,record:true},
+   {id:'daily',ask:'How has business been?',reply:'The morning was busy. We had deliveries, regular customers, and a few people asking for the freshest vegetables.'},
+   {id:'water',ask:'Where do vendors get clean water?',reply:'Ask Inspector Salma at the market inspection desk. She checks the shared water source and cleaning arrangements.'}
+  ],
+  'market-food':[
+   {id:'food',ask:'Are there shared food or exposure concerns?',reply:info.marketFood,record:true},
+   {id:'hygiene',ask:'How do you manage food safety?',reply:'We clean our surfaces, separate raw and cooked products, and keep our station tidy. The inspector reviews the procedures.'},
+   {id:'chat',ask:'What is popular at your stall?',reply:'Our rice meals sell quickly at lunchtime. The market gets quite lively before the office workers return.'}
+  ],
+  'market-inspector':[
+   {id:'check',ask:'What have you inspected today?',reply:info.marketFood,record:true},
+   {id:'water',ask:'How are water conditions around the market?',reply:info.marketWater,record:true},
+   {id:'response',ask:'How do you work with surveillance staff?',reply:'We document environmental conditions and report concerns, while clinical teams confirm patient histories and diagnoses.'}
+  ]
+ };
+ return choices[n.id]||_expPriorFacilityOptions(n);
+};
+const _expPriorDrawFacility=drawFacilityRoom;
+drawFacilityRoom=function(g,t){
+ if(S?.facility!=='school'&&S?.facility!=='market')return _expPriorDrawFacility(g,t);
+ const f=currentFacility();
+ rect(g,0,0,960,540,'#29444b'); rect(g,24,24,912,492,S.facility==='school'?'#efe5ca':'#e9e0c8');
+ for(let x=28;x<936;x+=40)for(let y=79;y<512;y+=40)rect(g,x,y,38,38,(x+y)%3?'#f0e8d5':'#e7ddc7');
+ rect(g,24,24,912,55,FACILITY_ROOM_THEMES[S.facility]);rect(g,35,30,890,6,'#ffffff44');
+ textCanvas(g,f.title,480,55,'#fdf6e9',20);textCanvas(g,f.subtitle,480,95,'#29464c',12);
+ if(S.facility==='school'){
+  rect(g,106,130,249,60,'#936e54');rect(g,113,135,235,48,'#426d62');
+  rect(g,593,130,254,60,'#cab994');rect(g,602,138,236,42,'#e3f1e5');
+  textCanvas(g,'WEEKLY ATTENDANCE',229,158,'#e7f6dc',13);
+  rect(g,126,316,210,57,'#bd9e74');rect(g,617,316,219,57,'#bd9e74');
+  for(let k=0;k<4;k++){rect(g,139+k*46,330,32,28,'#e6dabf');rect(g,627+k*48,330,31,28,'#e4e7df');}
+  for(let k=0;k<5;k++){rect(g,370+k*40,217,29,20,'#a8a8a1');rect(g,370+k*40,248,29,20,'#a8a8a1');}
+  tag(g,'ATTENDANCE',225,308,'#2f5357');tag(g,'HEALTH OFFICE',728,308,'#2f5357');
+ }else{
+  rect(g,104,130,248,60,'#9c7454');rect(g,592,130,249,60,'#9d7454');
+  for(let i=0;i<6;i++){rect(g,116+i*37,141,27,25,['#a0bb73','#b6cb84','#c98462','#ddb365','#c88c75','#9dbf6d'][i]);rect(g,604+i*36,143,24,23,['#e0c485','#b5d095','#d8a970','#e6c6a0','#abc984','#d69e7d'][i]);}
+  rect(g,121,315,221,57,'#b59476');rect(g,610,315,231,57,'#93b4b5');
+  for(let i=0;i<5;i++)rect(g,143+i*37,333,24,16,['#d6a94e','#c68558','#b9bd79','#afc689','#c78662'][i]);
+  rect(g,644,325,169,34,'#d3e7e4');
+  tag(g,'FOOD STALL',221,307,'#2f5357');tag(g,'WATER POINT',720,307,'#2f5357');
+ }
+ f.stations.forEach((s,i)=>{marker(g,s.x,s.y-25,i===0?'i':'?', '',t);tag(g,s.label.toUpperCase(),s.x,s.y+18,'#315962');});
+ drawSceneNPCs(g,t); rect(g,443,500,74,38,'#927b5d');tag(g,'EXIT - E/A',480,496,'#315962');
+};
+// Add the hospital department details without altering the original six investigation beds.
+Object.assign(HOSPITAL_ZONE_DATA,{
+ triage:{title:'TRIAGE & ASSESSMENT',subtitle:'Initial assessment / clinical urgency / patient routing'},
+ nurses:{title:'NURSING STATION',subtitle:'Shift handovers / bedside coordination / patient safety'},
+ records:{title:'HOSPITAL RECORDS OFFICE',subtitle:'Case register / patient identity / reporting verification'}
+});
+const HOSPITAL_NEW_ROOMS={
+ triage:{
+  title:'TRIAGE & ASSESSMENT',
+  staff:[['triage-nurse','Nurse Isay Gonzales','Triage Nurse',221,231,'#eaf1e6',301,true],['triage-coordinator','Officer Ken Cabiling','Triage Coordinator',718,232,'#a9c6dd',302,true]],
+  stations:[{id:'triage-board',x:226,y:397,label:'Triage log'},{id:'triage-vitals',x:715,y:397,label:'Assessment desk'}],
+  blocks:[{x:107,y:138,w:245,h:58},{x:590,y:138,w:244,h:58},{x:127,y:326,w:219,h:49},{x:607,y:326,w:229,h:49}]},
+ nurses:{
+  title:'NURSING STATION',
+  staff:[['charge-nurse','Nurse Fatima Rosales','Charge Nurse',222,232,'#eaf1e6',303,true],['nursing-aide','Nurse Carlo Mendiola','Nursing Assistant',718,231,'#b6d3d1',304,true]],
+  stations:[{id:'nursing-handover',x:223,y:397,label:'Shift handover'},{id:'nursing-supplies',x:721,y:397,label:'Supply trolley'}],
+  blocks:[{x:107,y:138,w:247,h:60},{x:594,y:138,w:240,h:60},{x:125,y:326,w:223,h:50},{x:603,y:326,w:234,h:50}]},
+ records:{
+  title:'HOSPITAL RECORDS OFFICE',
+  staff:[['records-officer','Officer Dana Jacinto','Records Officer',223,233,'#d6d7ed',305,true],['records-clerk','Clerk Vicente Dizon','Registry Clerk',717,233,'#e3d8b3',306,true]],
+  stations:[{id:'records-register',x:222,y:397,label:'Patient register'},{id:'records-verification',x:719,y:397,label:'Report verification'}],
+  blocks:[{x:103,y:138,w:251,h:59},{x:592,y:138,w:246,h:59},{x:124,y:326,w:221,h:50},{x:605,y:326,w:234,h:50}]}
+};
+const _expPriorHospitalPeople=peopleInScene;
+peopleInScene=function(){
+ const zone=S?.hospitalZone;
+ if(S?.ward&&HOSPITAL_NEW_ROOMS[zone]){
+  const key=scenePeopleKey();if(peopleCache.has(key))return peopleCache.get(key);
+  const ps=HOSPITAL_NEW_ROOMS[zone].staff.map(row=>{const p=makePerson(...row);p.everyday='The hospital team is keeping this department ready for patients and surveillance work.';return p;});
+  peopleCache.set(key,ps);return ps;
+ }
+ const staff=_expPriorHospitalPeople();
+ if(S?.ward&&zone==='lobby'){
+  const points={'hospital-reception':[289,303],'hospital-coordinator':[684,303],'hospital-porter':[91,324],'hospital-security':[875,325]};
+  staff.forEach(n=>{const xy=points[n.id];if(xy){n.x=xy[0];n.y=xy[1];n.minX=n.x;n.maxX=n.x;n.fixed=true;n.speed=0;n.moving=false;}});
+ }
+ return staff;
+};
+const _expPriorNpcOptions=npcOptions;
+npcOptions=function(n){
+ const all={
+  'triage-nurse':[
+   {id:'triage-assess',ask:'What do you check when a patient first arrives?',reply:'We document urgent symptoms, vital signs, onset, and the reason for consultation. Clinical urgency and surveillance classification are different decisions.',record:true},
+   {id:'triage-path',ask:'How do patients reach the surveillance ward?',reply:'After triage, patients are directed to the appropriate clinical area. The Emergency Surveillance Ward has six selectable fictional investigation records.'},
+   {id:'triage-day',ask:'How is your shift going?',reply:'Busy with intake forms, families asking for directions, and making sure urgent needs are assessed quickly.'}],
+  'triage-coordinator':[
+   {id:'triage-log',ask:'What do your intake logs tell you?',reply:'Intake logs show who arrived and when, but the reason for attendance alone does not establish a disease-specific surveillance case.',record:true},
+   {id:'triage-route',ask:'Where can I review the patient records?',reply:'The Hospital Records Office is across the lobby. The actual case interviews and clinical evidence are in the designated patient rooms.'}],
+  'charge-nurse':[
+   {id:'handover',ask:'How are shift handovers organized?',reply:'We hand over the patient’s symptoms, care needs, important changes, and pending investigations. Missing findings must not be invented.',record:true},
+   {id:'nurse-case',ask:'Can I determine cases from the ward alone?',reply:'No. The surveillance classification should be based on the relevant patient history, examination, timing, exposures, and available laboratory evidence.'},
+   {id:'nurse-day',ask:'How has the ward been today?',reply:'We have been checking charts, coordinating bed assignments and restocking routine care supplies.'}],
+  'nursing-aide':[
+   {id:'supplies',ask:'What supplies are you monitoring?',reply:'Gloves, masks, linen and specimen labels are checked by the shift team. Supplies do not identify the disease affecting any individual.',record:true},
+   {id:'nurse-route',ask:'Where is the observation ward?',reply:'Return to Reception and use the Observation door on the upper row of department entrances.'}],
+  'records-officer':[
+   {id:'register',ask:'What can the patient register show me?',reply:'The register lists bed assignments and arrival references. It does not reveal the correct case classifications; those require investigating the actual cases.',record:true},
+   {id:'validate',ask:'How do you verify a case report?',reply:'We check identifiers, onset and reporting dates, specimen links, and whether the applicable classification has adequate evidence.',record:true}],
+  'records-clerk':[
+   {id:'files',ask:'How do you avoid mixing up patient records?',reply:'We verify names, patient identifiers and specimen labels before linking evidence to a specific investigation.',record:true},
+   {id:'directions',ask:'Where are the six surveillance patients?',reply:'The Emergency Surveillance Ward is reached from the Reception lobby. Choose the bed you want to investigate.'}]
+ };
+ return all[n.id]||_expPriorNpcOptions(n);
+};
+const _expPriorHospitalLobby=hospitalLobby;
+hospitalLobby=function(g,t){
+ hospitalRoomBase(g,'lobby');
+ hospitalPortal(g,205,199,'EMERGENCY');hospitalPortal(g,480,199,'OBSERVATION');hospitalPortal(g,754,199,'LABORATORY');
+ // Reception island kept between two rows of clearly separated, selectable doors.
+ rect(g,349,259,262,73,'#8eaaa6');rect(g,356,265,248,17,'#f2eee1');textCanvas(g,'RECEPTION',480,279,'#325a60',13);
+ rect(g,371,286,218,33,'#537f85');rect(g,388,294,52,18,'#dde9e2');rect(g,467,294,100,12,'#dde9e2');
+ hospitalPortal(g,205,409,'TRIAGE');hospitalPortal(g,480,409,'NURSES');hospitalPortal(g,754,409,'RECORDS');
+ rect(g,434,475,92,31,'#426f78');textCanvas(g,'EXIT CITY',480,495,'#f3f8ea',12);
+ drawSceneNPCs(g,t);marker(g,480,503,'X','',t);
+};
+function drawHospitalExtraZone(g,t,zone){
+ const info=HOSPITAL_NEW_ROOMS[zone];hospitalRoomBase(g,zone);
+ rect(g,101,130,263,74,'#a2bac4');rect(g,586,130,263,74,'#a7bbc0');
+ rect(g,110,138,246,56,zone==='records'?'#c5bcad':'#d4e5df');
+ rect(g,595,138,246,56,zone==='records'?'#c7c2b4':'#d8e7df');
+ for(let i=0;i<5;i++){
+  const x1=122+i*43, x2=606+i*43;
+  rect(g,x1,151,25,29,zone==='records'?['#d0b18b','#b2c6cb','#c7be9f'][i%3]:'#a9c4c3');
+  rect(g,x2,151,25,29,zone==='records'?['#bf9e8d','#b4c7bf','#cbbf9d'][i%3]:'#a4bac6');
+ }
+ rect(g,124,324,229,56,zone==='nurses'?'#87aba9':'#8ea8b4');rect(g,599,324,239,56,zone==='records'?'#8faaa3':'#91a5b2');
+ for(let i=0;i<3;i++){rect(g,139+i*64,337,42,28,'#e4efe7');rect(g,620+i*69,336,46,29,'#d8e5df');}
+ const stationLabels={triage:['PATIENT ARRIVALS','VITALS & URGENCY'],nurses:['SHIFT HANDOVER','CARE SUPPLIES'],records:['CASE REGISTRY','REPORT CHECKS']}[zone];
+ rect(g,136,183,197,19,'#46707b');rect(g,625,183,191,19,'#46707b');textCanvas(g,stationLabels[0],234,197,'#f5f8ea',12);textCanvas(g,stationLabels[1],720,197,'#f5f8ea',12);
+ info.stations.forEach((s,i)=>{marker(g,s.x,s.y-26,i===0?'i':'?', '',t);tag(g,s.label.toUpperCase(),s.x,s.y+17,'#315962');});
+ tag(g,'RETURN TO RECEPTION',480,496,'#315962');rect(g,441,501,78,34,'#8b785e');drawSceneNPCs(g,t);
+}
+const _expPriorWardDraw=hospitalWard;
+hospitalWard=function(g,t){
+ if(S?.ward&&HOSPITAL_NEW_ROOMS[S.hospitalZone])return drawHospitalExtraZone(g,t,S.hospitalZone);
+ if(S?.ward&&S.hospitalZone==='lab'){
+  _expPriorWardDraw(g,t);marker(g,202,321,'i','',t);marker(g,480,321,'?', '',t);marker(g,766,321,'i','',t);return;
+ }
+ return _expPriorWardDraw(g,t);
+};
+const _expPriorTargets=targets;
+targets=function(){
+ if(S?.ward){
+  const zone=S.hospitalZone||'er';
+  if(zone==='lobby'){
+   const a=_expPriorTargets();
+   return [
+    ...a,
+    {kind:'hospital-zone',zone:'triage',x:205,y:443,label:'Enter Triage and Assessment'},
+    {kind:'hospital-zone',zone:'nurses',x:480,y:443,label:'Enter Nursing Station'},
+    {kind:'hospital-zone',zone:'records',x:754,y:443,label:'Enter Hospital Records Office'}
+   ];
+  }
+  if(HOSPITAL_NEW_ROOMS[zone]){
+   const a=HOSPITAL_NEW_ROOMS[zone].stations.map(s=>({kind:'hospital-station',stationId:s.id,x:s.x,y:s.y,label:s.label}));
+   const people=peopleInScene().map(n=>({kind:'npc',npcId:n.id,x:n.x,y:n.y,label:'Talk to '+n.name}));
+   return [...a,...people,{kind:'hospital-zone',zone:'lobby',x:480,y:507,label:'Return to Hospital Reception'}];
+  }
+  if(zone==='lab'){
+   const people=peopleInScene().map(n=>({kind:'npc',npcId:n.id,x:n.x,y:n.y,label:'Talk to '+n.name}));
+   return [
+    {kind:'hospital-lab-station',stationId:'hospital-lab-intake',x:202,y:323,label:'Review specimen intake'},
+    {kind:'hospital-lab-station',stationId:'hospital-lab-tests',x:480,y:323,label:'Review tests for this disease'},
+    {kind:'hospital-lab-station',stationId:'hospital-lab-records',x:766,y:323,label:'Review reporting records'},
+    {kind:'hospital-zone',zone:'lobby',x:480,y:503,label:'Return to Hospital Reception'},...people
+   ];
+  }
+ }
+ return _expPriorTargets();
+};
+function hospitalStationInfo(id){
+ const lab=diseaseFacilityNotes().lab; const beds=HOSPITAL_BED_CASES.map((i,k)=>`Bed ${k+1}: ${world().cases[i].name} (${world().cases[i].age})`);
+ const items={
+  'triage-board':['Triage log','The intake station records arrival time, symptoms, and clinical urgency. A surveillance classification is made separately using the applicable case definition.'],
+  'triage-vitals':['Assessment desk','Triage staff assess vital signs and warning symptoms first; the available evidence for each case is still gathered in its own patient investigation.'],
+  'nursing-handover':['Shift handover','The nurse-to-nurse handover covers bed assignments, symptom histories, pending tests, and significant changes. It is not a replacement for reading the individual clinical records.'],
+  'nursing-supplies':['Supply trolley','Routine supplies include gloves, masks, specimen labels, and basic ward materials. No medicines or medical decisions are automatically assigned by this educational interaction.'],
+  'records-register':['Patient bed register',`The six designated investigation beds are: ${beds.join('; ')}. Select any bed to interview that patient and gather evidence.`],
+  'records-verification':['Report verification','Verify the patient identifier, date of onset, symptom history, laboratory identifiers, and reporting completeness before filing a surveillance case.'],
+  'hospital-lab-intake':['Specimen intake',lab.specimens+' Staff verify identity, labeling, packaging, and timing before accepting a specimen.'],
+  'hospital-lab-tests':[lab.title,lab.tests.join(' ')],
+  'hospital-lab-records':['Laboratory reporting','Only documented laboratory evidence belonging to the patient can support an applicable higher surveillance classification. Missing tests must not be treated as negative results.']
+ };
+ return items[id]||['Hospital observation','Review the designated patient investigation before classification.'];
+}
+function inspectHospitalStation(id){
+ const [title,statement]=hospitalStationInfo(id);
+ S.communityNotes=S.communityNotes||[];const key=`hospital:${S.world}:${S.area}:${S.hospitalZone}:${id}`;
+ if(!S.communityNotes.some(item=>item.key===key)){S.communityNotes.push({key,who:title,statement,area:S.area});save();}
+ const body=`<div class="eyebrow">${esc(HOSPITAL_ZONE_DATA[S.hospitalZone].title)} / ${esc(world().disease)}</div><div class="evidence"><h3>${esc(title)}</h3><p>${esc(statement)}</p></div><p class="muted">This is a training record, not an automatic patient diagnosis.</p>`;
+ openModal('hospital-station',title,body,`<button id="hospitalStationBack" class="primary">Continue exploring</button>`);
+ click('hospitalStationBack',()=>closeModal());
+}
+const _expPriorActivate=activateTarget;
+activateTarget=function(t){
+ if(t?.kind==='hospital-station'||t?.kind==='hospital-lab-station')return inspectHospitalStation(t.stationId);
+ return _expPriorActivate(t);
+};
+const _expPriorFieldObjective=fieldObjective;
+fieldObjective=function(){
+ const z=S?.ward?S.hospitalZone:null;
+ const info={triage:['Hospital Triage | Assess priorities','Interview staff and review intake without revealing the case answer'],nurses:['Nursing Station | Check handovers','Explore nursing supplies and discuss care coordination'],records:['Records Office | Verify case details','Review bed register and reporting checks']};
+ if(info[z])return info[z];
+ if(z==='lobby')return ['Hospital Reception | Six departments','Emergency • Observation • Laboratory • Triage • Nursing • Records'];
+ return _expPriorFieldObjective();
+};
+const _expPriorCollides=collides;
+collides=function(x,y){
+ if(S?.ward&&HOSPITAL_NEW_ROOMS[S.hospitalZone]){
+  if(x<48||x>912||y<88||y>518)return true;
+  const b=HOSPITAL_NEW_ROOMS[S.hospitalZone].blocks;
+  return b.some(v=>x>v.x-7&&x<v.x+v.w+7&&y>v.y-6&&y<v.y+v.h+7);
+ }
+ return _expPriorCollides(x,y);
+};
+const _expPriorPlanTravel=planTravel;
+function interiorRouteTo(x,y,target){
+ const step=24,cols=40,rows=23,cell=(px,py)=>({cx:Math.max(0,Math.min(cols-1,Math.floor(px/step))),cy:Math.max(0,Math.min(rows-1,Math.floor(py/step)))});
+ const start=cell(S.x,S.y),goal=cell(x,y),idx=(a,b)=>b*cols+a,from=idx(start.cx,start.cy),to=idx(goal.cx,goal.cy);
+ let open=[from],score=new Map([[from,0]]),came=new Map(),closed=new Set(),iterations=0,chosen=null,bestDist=Infinity;
+ while(open.length&&iterations++<1800){
+  let bestAt=0,bestF=Infinity;
+  for(let j=0;j<open.length;j++){const n=open[j],f=(score.get(n)||0)+Math.abs(n%cols-goal.cx)+Math.abs(Math.floor(n/cols)-goal.cy);if(f<bestF){bestF=f;bestAt=j;}}
+  const n=open.splice(bestAt,1)[0];if(closed.has(n))continue;closed.add(n);const cx=n%cols,cy=Math.floor(n/cols),dist=Math.abs(cx-goal.cx)+Math.abs(cy-goal.cy);
+  if(dist<bestDist){chosen=n;bestDist=dist;}
+  if(n===to||dist<=1){chosen=n;break;}
+  for(const [ax,ay] of [[0,1],[1,0],[-1,0],[0,-1]]){
+   const nx=cx+ax,ny=cy+ay;if(nx<0||nx>=cols||ny<0||ny>=rows)continue;
+   const nn=idx(nx,ny),px=nx*step+step/2,py=ny*step+step/2;
+   if(closed.has(nn)||collides(px,py)||collides(px+8,py+8)||collides(px-8,py-8))continue;
+   const candidate=(score.get(n)||0)+1;
+   if(candidate<(score.get(nn)??Infinity)){score.set(nn,candidate);came.set(nn,n);if(!open.includes(nn))open.push(nn);}
+  }
+ }
+ if(chosen==null||bestDist>4)return null;
+ let route=[chosen],pos=chosen;for(let i=0;i<900&&came.has(pos);i++){pos=came.get(pos);route.push(pos);if(pos===from)break;}
+ route.reverse();let points=route.slice(1).map(n=>({x:(n%cols)*step+step/2,y:Math.floor(n/cols)*step+step/2}));
+ // Preserve all grid waypoints to keep the path from cutting through furniture.
+ if(!collides(x,y)&&Math.hypot((points.at(-1)?.x??S.x)-x,(points.at(-1)?.y??S.y)-y)<35)points.push({x,y});
+ return points;
+}
+planTravel=function(x,y,target){
+ if(S?.facility||S?.ward&&HOSPITAL_NEW_ROOMS[S.hospitalZone]){
+  keys.clear();const points=interiorRouteTo(x,y,target);
+  if(!points?.length){if(Math.hypot(S.x-x,S.y-y)<83){selectedTargetKey=target?targetKey(target):null;toast('Nearby: press E / A to interact.');return;}toast('No clear path. Try selecting a station or use the D-pad.');return;}
+  autoRoute={points,target,stuck:0};return;
+ }
+ return _expPriorPlanTravel(x,y,target);
+};
+// The websocket server sends interior identifiers so peers never appear in the wrong room.
+const _expPriorNetSend=netSend;
+netSend=function(message){
+ if(message?.type==='position')message.facility=S?.facility||null;
+ return _expPriorNetSend(message);
+};
+const _expPriorPeerVisible=onlinePeerVisible;
+onlinePeerVisible=function(p){
+ if(!_expPriorPeerVisible(p))return false;
+ return (p.facility||null)===(S?.facility||null);
+};
+const _expPriorNetReceive=netReceive;
+netReceive=function(message){
+ const previousFacility=S?.online?S.facility:null;
+ _expPriorNetReceive(message);
+ if(message.type==='joined'&&previousFacility&&S?.online&&S.room===null&&!S.ward&&!S.hq)S.facility=previousFacility;
+};
+
+
+/* Room-specific objective headings, consistent with the new school, market and hospital wings. */
+const _expPriorUpdateHUD=updateHUD;
+updateHUD=function(){
+ _expPriorUpdateHUD();
+ if(!S?.facility||screen!=='game')return;
+ const info=currentFacility();if(!info)return;
+ if($('areaTitle'))$('areaTitle').textContent=info.title;
+ const panel=$('casePanel');
+ if(panel){
+  panel.innerHTML=`<div class="eyebrow">${esc(world().disease)} / COMMUNITY FIELDWORK</div><h3>${esc(info.title)}</h3><p class="muted">Speak with staff and inspect the ${info.stations.length} marked stations. All conversations and observations are your choice. Your 20 patient case files remain unchanged.</p><button id="facilityGuideNotes" class="full">Open investigation notebook</button>`;
+  click('facilityGuideNotes',()=>notebook());
+ }
+ updateFieldDispatch();
+};
+const _expPriorFacilityObjective=fieldObjective;
+fieldObjective=function(){
+ if(S?.facility){const f=currentFacility();return [`${f.title} | Explore at your own pace`,'Talk to staff • inspect marked stations • exit at the bottom'];}
+ return _expPriorFacilityObjective();
 };
 
 applyPrefs();if(S?.active)resume();else home();requestAnimationFrame(loop);
