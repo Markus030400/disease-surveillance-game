@@ -266,6 +266,7 @@ const STORY_INFO={
 const DISTRICTS=['Riverside','Poblacion','Bayanihan','Maligaya','San Isidro','Mabini','Baybay','Santa Elena','Westview','Southgate','Lakeside','Pag-asa','New Hope','Central','Northview','Greenfields','Eastgate','Libertad','Hillside','Mapayapa'];
 const GIVEN=['Alex','Rina','Paolo','Nina','Mara','Joel','Dana','Jules','Sam','Kim','Lia','Chris','Dani','Pia','Miguel','Kris','Noel','Toni','Rafi','Emi','Aly','Jana','Rico','Bea'];
 const FAMILY=['Reyes','Santos','Garcia','Cruz','Ramos','Dela Cruz','Mendoza','Aquino','Flores','Bautista','Soriano','Lopez','Diaz','Torres','Rivera','Lim','Tan','Navarro','Gonzales','Villanueva','Domingo'];
+function caseLimit(w){return (typeof w==='string'?w:w?.disease)==='Acute Flaccid Paralysis'?5:10;}
 const WORLDS=[];
 for(let cat=0;cat<BASE_WORLDS.length;cat++){
  const groups=new Map();
@@ -276,10 +277,11 @@ for(let cat=0;cat<BASE_WORLDS.length;cat++){
    areas:['Civic Center · City Hall & Hospital','Community · House-to-house visits','General Hospital · Patient wards','Investigation Zone · '+inf[2]],seedCases:seeds,cases:null,index:WORLDS.length});
  }
 }
+for(const w of WORLDS)w.areas=w.areas.slice(0,Math.ceil(caseLimit(w)/5));
 function hydrateWorld(w){
  if(!w)return w;
  if(w.cases)return w;
- w.cases=Array.from({length:20},(_,i)=>{
+ w.cases=Array.from({length:caseLimit(w)},(_,i)=>{
   const seed=w.seedCases[i%w.seedCases.length],c=JSON.parse(JSON.stringify(seed));
   const district=DISTRICTS[(i+w.index*3)%DISTRICTS.length];
   const patientSerial=w.index*20+i;const patientFirst=patientSerial%GIVEN.length;const patientLast=(Math.floor(patientSerial/GIVEN.length)+patientFirst*5)%FAMILY.length;const newName=GIVEN[patientFirst]+' '+FAMILY[patientLast];
@@ -297,8 +299,8 @@ function hydrateWorld(w){
  });
  return w;
 }
-const PATIENTS_PER_STORY=20;
-const TOTAL_PATIENTS=WORLDS.length*PATIENTS_PER_STORY;
+const PATIENTS_PER_STORY=10;
+const TOTAL_PATIENTS=WORLDS.reduce((sum,w)=>sum+caseLimit(w),0);
 
 const $=id=>document.getElementById(id),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),app=$('app'),overlay=$('overlay');
 const KEY='ds-story-saves-v7',PREF='ds-preferences-v7',COLORS=['#82dcb3','#ffd37d','#83bde9','#c7a9ee','#ffa998'];
@@ -327,12 +329,12 @@ document.addEventListener('pointerdown',audioGesture,{capture:true,passive:true}
 function header(sub,buttons=''){return `<header class="top"><div class="brand"><div class="logo">✚</div><div>DISEASE SURVEILLANCE<small>${esc(sub)}</small></div></div><div class="flex top-actions"><button class="sound-switch" data-audio-toggle aria-label="Toggle audio">${prefs.sound==='on'||prefs.music==='on'?'🔊 Enable sound':'🔇 Sound off'}</button>${buttons}</div></header>`}
 function click(id,fn){const e=$(id);if(e)e.onclick=fn}function bindAll(sel,fn){document.querySelectorAll(sel).forEach(e=>e.onclick=()=>fn(e))}
 function world(){return hydrateWorld(WORLDS[S.world])}function current(){return world().cases[S.room]}function progress(i){return S.cases[i]}function countDone(){return S.cases.filter(p=>p.done).length}function sumScore(){return S.teams.reduce((a,t)=>a+t.score,0)}function addScore(n,team=S.activeTeam){S.teams[team].score+=n}function doneArea(a){return S.cases.slice(a*5,a*5+5).filter(p=>p.done).length}function statusClass(p){return p.done?'done':Object.keys(p.evidence).length?'active':''}function dateNow(){return Date.now()}
-function home(){closeModal(true);screen='home';document.body.classList.remove('playing');syncAudio();keys.clear();window.scrollTo(0,0);app.innerHTML=header('Disease story adventures',`<button id="homeSettings">⚙ Settings</button>`)+`<section class="hero"><div><div class="eyebrow">Field operations / PIDSR training</div><h1 class="pixel">DISEASE<br>SURVEILLANCE</h1><h2>THE OUTBREAK ADVENTURE</h2><p>Walk the community. Interview patients and witnesses. Collect evidence, review your notebook and submit a surveillance classification.</p><p class="muted">♪ Original retro music and sound effects start after your first tap. On phones, use the D-pad and A button; tap Overview to see the whole district.</p><div class="flex">${S?`<button class="primary" id="resume">▶ Continue investigation · ${countDone()}/20</button>`:''}<span class="badge">100 fictional patients</span><span class="badge">Offline / touch + sound</span></div></div><canvas id="heroArt" class="hero-art" width="480" height="270" aria-label="Pixel-art community hospital"></canvas></section><div class="flex between"><h2>Choose a surveillance world</h2><span class="muted">20 patients in each world</span></div><div class="worlds">${WORLDS.map((w,i)=>`<button class="world" data-world="${i}" style="--wcolor:${COLORS[i]}"><span class="num">0${i+1} / 05</span><b>${esc(w.name.replace(' Surveillance',''))}</b><small>${esc([...new Set(w.cases.map(c=>c.disease))].join(' · '))}</small><span class="start">SELECT WORLD →</span></button>`).join('')}</div><p class="muted" style="margin-top:1rem">Training simulation only. Patient identities and histories are fictional. Surveillance case classifications do not replace clinical assessment. ${storageOK?'Progress saves in this browser.':'Browser storage is unavailable; progress is saved only while this page is open.'}</p>`;click('resume',resume);click('homeSettings',()=>settings('home'));bindAll('[data-world]',e=>{setupWorld=+e.dataset.world;setup()});drawHero();updateSoundButtons()}
+function home(){closeModal(true);screen='home';document.body.classList.remove('playing');syncAudio();keys.clear();window.scrollTo(0,0);app.innerHTML=header('Disease story adventures',`<button id="homeSettings">⚙ Settings</button>`)+`<section class="hero"><div><div class="eyebrow">Field operations / PIDSR training</div><h1 class="pixel">DISEASE<br>SURVEILLANCE</h1><h2>THE OUTBREAK ADVENTURE</h2><p>Walk the community. Interview patients and witnesses. Collect evidence, review your notebook and submit a surveillance classification.</p><p class="muted">♪ Original retro music and sound effects start after your first tap. On phones, use the D-pad and A button; tap Overview to see the whole district.</p><div class="flex">${S?`<button class="primary" id="resume">▶ Continue investigation · ${countDone()}/${caseLimit(world())}</button>`:''}<span class="badge">${TOTAL_PATIENTS} fictional patients</span><span class="badge">Offline / touch + sound</span></div></div><canvas id="heroArt" class="hero-art" width="480" height="270" aria-label="Pixel-art community hospital"></canvas></section><div class="flex between"><h2>Choose a surveillance world</h2><span class="muted">10 patients per story (AFP 5)</span></div><div class="worlds">${WORLDS.map((w,i)=>`<button class="world" data-world="${i}" style="--wcolor:${COLORS[i]}"><span class="num">0${i+1} / 05</span><b>${esc(w.name.replace(' Surveillance',''))}</b><small>${esc([...new Set(w.cases.map(c=>c.disease))].join(' · '))}</small><span class="start">SELECT WORLD →</span></button>`).join('')}</div><p class="muted" style="margin-top:1rem">Training simulation only. Patient identities and histories are fictional. Surveillance case classifications do not replace clinical assessment. ${storageOK?'Progress saves in this browser.':'Browser storage is unavailable; progress is saved only while this page is open.'}</p>`;click('resume',resume);click('homeSettings',()=>settings('home'));bindAll('[data-world]',e=>{setupWorld=+e.dataset.world;setup()});drawHero();updateSoundButtons()}
 function drawHero(){const c=$('heroArt');if(!c)return;let g=c.getContext('2d');g.imageSmoothingEnabled=false;g.fillStyle='#75b99e';g.fillRect(0,0,480,270);for(let x=0;x<480;x+=16)for(let y=0;y<270;y+=16){g.fillStyle=(x+y)%48?'#7dbfa1':'#71af8e';g.fillRect(x,y,15,15)}g.fillStyle='#cfbea0';g.fillRect(0,171,480,58);g.fillStyle='#e7d6b5';g.fillRect(0,192,480,6);drawBuilding(g,151,42,177,118,'HEALTH CENTER','#578f9f',false);drawBuilding(g,20,77,105,84,'HOME','#c27c58',false);drawBuilding(g,355,77,103,84,'CLINIC','#8a85ac',false);for(let i=0;i<6;i++)tree(g,22+i*84,244);sprite(g,235,197,setupChar,0,true,'down',1.5);sprite(g,305,195,{skin:'#d7a779',hair:'#3d2e37',shirt:'#f1f4de',style:'short'},1,true,'down',1.2);g.fillStyle='#16313c';g.fillRect(150,9,180,22);g.fillStyle='#fff';g.font='bold 12px monospace';g.textAlign='center';g.fillText('FIELD OPERATIONS',240,24)}
-function setup(){screen='setup';document.body.classList.remove('playing');syncAudio();window.scrollTo(0,0);let w=hydrateWorld(WORLDS[setupWorld]);app.innerHTML=header('Mission briefing','<button id="backHome">← Worlds</button>')+`<div class="panel setup"><div class="eyebrow">World 0${setupWorld+1} / mission setup</div><h2>${esc(w.story)} — ${esc(w.disease)}</h2><div class="story-brief"><b>📻 City Health Office dispatch</b><p>${esc(w.intro)}</p><p>City Hall, the General Hospital, residential houses and the investigation zone are part of this story. <strong>20 patients in this disease story.</strong></p></div><p class="muted">Investigate five patients in each of four connected locations. Read all evidence before opening the timed classification.</p><div class="section"><h3>Choose your investigator</h3><div class="flex between"><canvas class="preview-char" id="avatar" width="96" height="96"></canvas><div class="flex"><button data-preset="male">Male</button><button data-preset="female">Female</button><button data-preset="inclusive">Inclusive</button><button data-preset="custom">Custom</button></div></div><div class="formgrid" style="margin-top:.7rem"><label class="field">Name<input id="charName" maxlength="28" value="${esc(setupChar.name)}"></label><label class="field">Pronouns<select id="pronouns">${['They/them','He/him','She/her','Any pronouns','Prefer not to say'].map(v=>`<option ${v===setupChar.pronouns?'selected':''}>${v}</option>`).join('')}</select></label><label class="field">Skin tone<select id="skin">${[['#f1c9a5','Light'],['#c58a63','Medium'],['#975e43','Brown'],['#694532','Deep']].map(([v,t])=>`<option value="${v}" ${v===setupChar.skin?'selected':''}>${t}</option>`).join('')}</select></label><label class="field">Hairstyle<select id="style">${['short','long','curly','cap'].map(v=>`<option ${v===setupChar.style?'selected':''}>${v}</option>`).join('')}</select></label><label class="field">Hair color<select id="hair">${[['#322829','Black'],['#71472d','Brown'],['#e1b450','Gold'],['#83728b','Violet']].map(([v,t])=>`<option value="${v}" ${v===setupChar.hair?'selected':''}>${t}</option>`).join('')}</select></label><label class="field">Uniform<select id="shirt">${[['#247e68','Teal'],['#31569d','Blue'],['#a7629d','Purple'],['#e4e6dc','White'],['#a05741','Rust']].map(([v,t])=>`<option value="${v}" ${v===setupChar.shirt?'selected':''}>${t}</option>`).join('')}</select></label><label class="field">Role<select id="role">${['Disease Surveillance Officer','Field Epidemiologist','Health Worker','Outbreak Investigator'].map(v=>`<option ${v===setupChar.role?'selected':''}>${v}</option>`).join('')}</select></label><label class="field">Accessory<select id="accessory">${['badge','glasses','none'].map(v=>`<option ${v===setupChar.accessory?'selected':''}>${v}</option>`).join('')}</select></label></div></div><div class="section"><h3>Session mode</h3><div class="flex"><button id="soloMode" class="${setupMode==='solo'?'primary':''}">Solo Adventure</button><button id="groupMode" class="${setupMode==='group'?'primary':''}">Group Challenge</button></div>${setupMode==='group'?`<p class="muted" style="margin-top:.7rem">The facilitator selects the active group. After the timed decision, award other groups points if they answered correctly before the deadline.</p><label class="field">Number of groups<select id="teamCount">${Array.from({length:11},(_,i)=>`<option ${setupTeams.length===i+2?'selected':''}>${i+2}</option>`).join('')}</select></label><div class="formgrid" style="margin-top:.6rem">${setupTeams.map((v,i)=>`<label class="field">Group ${i+1}<input data-teamname="${i}" maxlength="30" value="${esc(v)}"></label>`).join('')}</div>`:''}</div><div class="section"><h3>Investigation settings</h3><div class="formgrid">${settingFields(false)}</div></div><div class="flex between"><span class="muted">No timer runs during exploration or interviews.</span><button id="begin" class="primary">Begin field investigation →</button></div></div>`;click('backHome',home);click('soloMode',()=>{setupMode='solo';setup()});click('groupMode',()=>{setupMode='group';setup()});click('begin',begin);for(const id of ['charName','pronouns','skin','style','hair','shirt','role','accessory']){let e=$(id);e.oninput=()=>{setupChar[id==='charName'?'name':id]=e.value;drawAvatar()}}bindAll('[data-preset]',e=>{let p=e.dataset.preset;if(p==='male')Object.assign(setupChar,{style:'short',pronouns:'He/him'});if(p==='female')Object.assign(setupChar,{style:'long',pronouns:'She/her'});if(p==='inclusive')Object.assign(setupChar,{style:'curly',pronouns:'They/them',shirt:'#a7629d'});if(p==='custom'){toast('Customize your appearance and pronouns below.');return}setup()});if($('teamCount'))$('teamCount').onchange=e=>{let n=+e.target.value;setupTeams=Array.from({length:n},(_,i)=>setupTeams[i]||`Group ${i+1}`);setup()};document.querySelectorAll('[data-teamname]').forEach(e=>e.oninput=()=>setupTeams[+e.dataset.teamname]=e.value);bindSettings();drawAvatar()}
+function setup(){screen='setup';document.body.classList.remove('playing');syncAudio();window.scrollTo(0,0);let w=hydrateWorld(WORLDS[setupWorld]);app.innerHTML=header('Mission briefing','<button id="backHome">← Worlds</button>')+`<div class="panel setup"><div class="eyebrow">World 0${setupWorld+1} / mission setup</div><h2>${esc(w.story)} — ${esc(w.disease)}</h2><div class="story-brief"><b>📻 City Health Office dispatch</b><p>${esc(w.intro)}</p><p>City Hall, the General Hospital, residential houses and the investigation zone are part of this story. <strong>${caseLimit(w)} patients in this disease story.</strong></p></div><p class="muted">Investigate five patients in each of ${w.areas.length} connected ${w.areas.length===1?'area':'areas'}. Read all evidence before opening the timed classification.</p><div class="section"><h3>Choose your investigator</h3><div class="flex between"><canvas class="preview-char" id="avatar" width="96" height="96"></canvas><div class="flex"><button data-preset="male">Male</button><button data-preset="female">Female</button><button data-preset="inclusive">Inclusive</button><button data-preset="custom">Custom</button></div></div><div class="formgrid" style="margin-top:.7rem"><label class="field">Name<input id="charName" maxlength="28" value="${esc(setupChar.name)}"></label><label class="field">Pronouns<select id="pronouns">${['They/them','He/him','She/her','Any pronouns','Prefer not to say'].map(v=>`<option ${v===setupChar.pronouns?'selected':''}>${v}</option>`).join('')}</select></label><label class="field">Skin tone<select id="skin">${[['#f1c9a5','Light'],['#c58a63','Medium'],['#975e43','Brown'],['#694532','Deep']].map(([v,t])=>`<option value="${v}" ${v===setupChar.skin?'selected':''}>${t}</option>`).join('')}</select></label><label class="field">Hairstyle<select id="style">${['short','long','curly','cap'].map(v=>`<option ${v===setupChar.style?'selected':''}>${v}</option>`).join('')}</select></label><label class="field">Hair color<select id="hair">${[['#322829','Black'],['#71472d','Brown'],['#e1b450','Gold'],['#83728b','Violet']].map(([v,t])=>`<option value="${v}" ${v===setupChar.hair?'selected':''}>${t}</option>`).join('')}</select></label><label class="field">Uniform<select id="shirt">${[['#247e68','Teal'],['#31569d','Blue'],['#a7629d','Purple'],['#e4e6dc','White'],['#a05741','Rust']].map(([v,t])=>`<option value="${v}" ${v===setupChar.shirt?'selected':''}>${t}</option>`).join('')}</select></label><label class="field">Role<select id="role">${['Disease Surveillance Officer','Field Epidemiologist','Health Worker','Outbreak Investigator'].map(v=>`<option ${v===setupChar.role?'selected':''}>${v}</option>`).join('')}</select></label><label class="field">Accessory<select id="accessory">${['badge','glasses','none'].map(v=>`<option ${v===setupChar.accessory?'selected':''}>${v}</option>`).join('')}</select></label></div></div><div class="section"><h3>Session mode</h3><div class="flex"><button id="soloMode" class="${setupMode==='solo'?'primary':''}">Solo Adventure</button><button id="groupMode" class="${setupMode==='group'?'primary':''}">Group Challenge</button></div>${setupMode==='group'?`<p class="muted" style="margin-top:.7rem">The facilitator selects the active group. After the timed decision, award other groups points if they answered correctly before the deadline.</p><label class="field">Number of groups<select id="teamCount">${Array.from({length:11},(_,i)=>`<option ${setupTeams.length===i+2?'selected':''}>${i+2}</option>`).join('')}</select></label><div class="formgrid" style="margin-top:.6rem">${setupTeams.map((v,i)=>`<label class="field">Group ${i+1}<input data-teamname="${i}" maxlength="30" value="${esc(v)}"></label>`).join('')}</div>`:''}</div><div class="section"><h3>Investigation settings</h3><div class="formgrid">${settingFields(false)}</div></div><div class="flex between"><span class="muted">No timer runs during exploration or interviews.</span><button id="begin" class="primary">Begin field investigation →</button></div></div>`;click('backHome',home);click('soloMode',()=>{setupMode='solo';setup()});click('groupMode',()=>{setupMode='group';setup()});click('begin',begin);for(const id of ['charName','pronouns','skin','style','hair','shirt','role','accessory']){let e=$(id);e.oninput=()=>{setupChar[id==='charName'?'name':id]=e.value;drawAvatar()}}bindAll('[data-preset]',e=>{let p=e.dataset.preset;if(p==='male')Object.assign(setupChar,{style:'short',pronouns:'He/him'});if(p==='female')Object.assign(setupChar,{style:'long',pronouns:'She/her'});if(p==='inclusive')Object.assign(setupChar,{style:'curly',pronouns:'They/them',shirt:'#a7629d'});if(p==='custom'){toast('Customize your appearance and pronouns below.');return}setup()});if($('teamCount'))$('teamCount').onchange=e=>{let n=+e.target.value;setupTeams=Array.from({length:n},(_,i)=>setupTeams[i]||`Group ${i+1}`);setup()};document.querySelectorAll('[data-teamname]').forEach(e=>e.oninput=()=>setupTeams[+e.dataset.teamname]=e.value);bindSettings();drawAvatar()}
 function drawAvatar(){const c=$('avatar');if(!c)return;let g=c.getContext('2d');g.fillStyle='#38525c';g.fillRect(0,0,96,96);sprite(g,48,87,setupChar,0,false,'down',1.45)}
-function begin(){if(storySaves[setupWorld]&&!confirm('Restart this disease story? Only this story’s saved investigation will be replaced.'))return;let ts=setupMode==='group'?setupTeams.map((n,i)=>({name:n.trim()||`Group ${i+1}`,score:0})): [{name:setupChar.name.trim()||'Officer',score:0}];S={version:7,world:setupWorld,area:0,room:null,x:480,y:273,dir:'down',character:{...setupChar,name:setupChar.name.trim()||'Officer'},mode:setupMode,teams:ts,activeTeam:0,cases:Array.from({length:20},()=>({evidence:{},reviewed:false,done:false,result:null,choice:null,extra:[]})),active:null,bonus:false};save();game();showStoryIntro()}
-function resume(){if(!S)return;game();if(S.active){openQuestion(S.active.index,true);tickTimer()}else if(countDone()===20)results()}
+function begin(){if(storySaves[setupWorld]&&!confirm('Restart this disease story? Only this story’s saved investigation will be replaced.'))return;let ts=setupMode==='group'?setupTeams.map((n,i)=>({name:n.trim()||`Group ${i+1}`,score:0})): [{name:setupChar.name.trim()||'Officer',score:0}];S={version:7,world:setupWorld,area:0,room:null,x:480,y:273,dir:'down',character:{...setupChar,name:setupChar.name.trim()||'Officer'},mode:setupMode,teams:ts,activeTeam:0,cases:Array.from({length:caseLimit(WORLDS[setupWorld])},()=>({evidence:{},reviewed:false,done:false,result:null,choice:null,extra:[]})),active:null,bonus:false};save();game();showStoryIntro()}
+function resume(){if(!S)return;game();if(S.active){openQuestion(S.active.index,true);tickTimer()}else if(countDone()===caseLimit(world()))results()}
 function settingFields(active){return `<label class="field">Classification timer<select id="opt-timer" ${active?'disabled':''}>${[0,5,10,15,30,60].map(v=>`<option value="${v}" ${+prefs.timer===v?'selected':''}>${v===0?'Untimed':v+' seconds'}</option>`).join('')}</select></label><label class="field">Difficulty<select id="opt-difficulty">${['beginner','intermediate','expert'].map(v=>`<option ${v===prefs.difficulty?'selected':''}>${v}</option>`).join('')}</select></label><label class="field">Display theme<select id="opt-theme">${[['dark','Dark'],['light','Light'],['contrast','High contrast']].map(([v,t])=>`<option value="${v}" ${v===prefs.theme?'selected':''}>${t}</option>`).join('')}</select></label><label class="field">Text size<select id="opt-font">${[['1','Normal'],['1.13','Large'],['1.25','Extra large']].map(([v,t])=>`<option value="${v}" ${v===String(prefs.font)?'selected':''}>${t}</option>`).join('')}</select></label><label class="field">Weather and motion<select id="opt-effects"><option value="full" ${prefs.effects==='full'?'selected':''}>Full effects</option><option value="reduced" ${prefs.effects==='reduced'?'selected':''}>Reduced effects</option></select></label><label class="field">Sound effects<select id="opt-sound"><option value="off" ${prefs.sound==='off'?'selected':''}>Muted</option><option value="on" ${prefs.sound==='on'?'selected':''}>On</option></select></label><label class="field">Background music<select id="opt-music"><option value="on" ${prefs.music==='on'?'selected':''}>On · retro soundtrack</option><option value="off" ${prefs.music==='off'?'selected':''}>Off</option></select></label><label class="field">Master volume<input id="opt-volume" type="range" min="0" max="1" step=".05" value="${prefs.volume}"></label><button id="audioTest" type="button">♪ Test sound</button><small class="muted">Sound starts after your first tap or keypress. On a phone, check media volume and silent mode.</small>`}
 function bindSettings(){for(const k of ['timer','theme','font','difficulty','effects','sound','music','volume']){let e=$('opt-'+k);if(e)e.oninput=()=>{prefs[k]=k==='timer'||k==='volume'?+e.value:e.value;if(k==='sound'||k==='music'||k==='volume')ensureAudio();applyPrefs()}}click('audioTest',()=>{prefs.sound='on';if(+prefs.volume===0)prefs.volume=.65;if($('opt-sound'))$('opt-sound').value='on';if($('opt-volume'))$('opt-volume').value=prefs.volume;ensureAudio();applyPrefs();if(audioCtx?.state==='running')sfx('correct');else audioCtx?.resume().then(()=>sfx('correct')).catch(()=>{});toast('Playing sound test')})}
 function settings(origin){if(S?.active&&S.cases[S.active.index].result===null){toast('Finish the active classification first.');return}openModal('settings','Settings & pause',`<div class="formgrid">${settingFields(!!S?.active)}</div><p class="muted" style="margin-top:.8rem">Timer changes apply to future classifications only. Beginner shows extra guidance; Expert removes optional criterion hints. The patient records and correct classifications are unchanged.</p><p><button id="fullToggle">⛶ Toggle fullscreen</button></p>${origin==='game'?'<p><button id="returnHome">Save & return to main menu</button></p>':''}`,`<button class="primary" id="settingsDone">Done</button>`);bindSettings();click('fullToggle',fullscreen);click('returnHome',()=>{save();home()});click('settingsDone',()=>closeModal())}
@@ -340,10 +342,10 @@ function fullscreen(){try{if(document.fullscreenElement)document.exitFullscreen(
 const BUILDINGS=[{x:48,y:62,w:240,h:130,side:'top'},{x:360,y:62,w:240,h:130,side:'top'},{x:672,y:62,w:240,h:130,side:'top'},{x:185,y:355,w:240,h:132,side:'bottom'},{x:535,y:355,w:240,h:132,side:'bottom'}];
 const FIELDS=[['symptoms','Symptoms and clinical signs'],['onset','Symptom onset'],['exposure','Exposure/contact history'],['records','Clinical and laboratory record'],['witness','Witness interview'],['environment','Environmental observation']];
 const PAT_COLORS=['#b05a54','#4f7e9a','#7567a1','#b7844a','#368c72'];
-function baseGame(){closeModal(true);screen='game';document.body.classList.add('playing');overview=false;syncAudio();keys.clear();window.scrollTo(0,0);let w=world();app.innerHTML=header(w.short,`<button id="mapTop">Map</button><button id="notesTop">Notebook</button><button id="fieldTop" class="mobile-field">Field</button><button id="menuTop" aria-label="Settings">⚙</button>`)+`<div class="hud"><div><div class="eyebrow" id="areaTitle"></div><div class="meter"><span id="progressBar"></span></div></div><div class="stat"><small>INVESTIGATED</small> <strong id="doneCount">0/20</strong></div><div class="stat"><small>SCORE</small> <strong id="scoreCount">0</strong></div></div><div class="play"><div class="game-column"><div class="gameframe"><canvas id="gameCanvas" width="960" height="540" aria-label="Interactive top-down field investigation map"></canvas><div class="mapcap"><span class="prompt" id="prompt">Walk toward an investigation location.</span><button id="viewBtn" class="view-toggle" aria-label="Toggle full map overview">Overview</button><span class="keyboard">E / A</span></div></div><div class="console"><div class="dpad" aria-label="Movement controls"><button data-dir="u" aria-label="Move up">▲</button><button data-dir="l" aria-label="Move left">◀</button><div class="dcenter">MOVE</div><button data-dir="r" aria-label="Move right">▶</button><button data-dir="d" aria-label="Move down">▼</button></div><div class="console-hint">Tap any building or person to walk automatically<br>WASD / arrows to walk<br>E or Space to interact<br>I notebook · M map</div><div class="console-actions"><button class="action" id="actionBtn" title="Interact with the nearest person or door">A · Interact</button><button id="backBtn">B · Exit/Back</button><button id="notesBtn">Notebook</button><button id="mapBtn">Map</button></div></div></div><aside class="side"><div class="panel" id="casePanel"></div><div class="panel" id="mapPanel"></div><div class="panel" id="scorePanel"></div></aside></div><p class="rotate-note">Tip: tap a doorway or patient marker to walk automatically, or hold the arrows. Landscape mode gives a wider view.</p><p class="muted" style="margin:.6rem 0 0">Fictional cases · training classifications only · ${storageOK?'Saved locally when storage is available.':'Storage unavailable; keep this page open.'}</p>`;canvas=$('gameCanvas');ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;worldCanvas=document.createElement('canvas');worldCanvas.width=960;worldCanvas.height=540;worldCtx=worldCanvas.getContext('2d');worldCtx.imageSmoothingEnabled=false;click('viewBtn',()=>{overview=!overview;$('viewBtn').textContent=overview?'Follow':'Overview';draw(performance.now())});click('fieldTop',fieldPanel);updateSoundButtons();click('actionBtn',interact);click('backBtn',back);click('notesBtn',()=>notebook());click('notesTop',()=>notebook());click('mapBtn',showMap);click('mapTop',showMap);click('menuTop',()=>settings('game'));bindDpad();updateHUD();draw(performance.now())}
+function baseGame(){closeModal(true);screen='game';document.body.classList.add('playing');overview=false;syncAudio();keys.clear();window.scrollTo(0,0);let w=world();app.innerHTML=header(w.short,`<button id="mapTop">Map</button><button id="notesTop">Notebook</button><button id="fieldTop" class="mobile-field">Field</button><button id="menuTop" aria-label="Settings">⚙</button>`)+`<div class="hud"><div><div class="eyebrow" id="areaTitle"></div><div class="meter"><span id="progressBar"></span></div></div><div class="stat"><small>INVESTIGATED</small> <strong id="doneCount">0/${caseLimit(w)}</strong></div><div class="stat"><small>SCORE</small> <strong id="scoreCount">0</strong></div></div><div class="play"><div class="game-column"><div class="gameframe"><canvas id="gameCanvas" width="960" height="540" aria-label="Interactive top-down field investigation map"></canvas><div class="mapcap"><span class="prompt" id="prompt">Walk toward an investigation location.</span><button id="viewBtn" class="view-toggle" aria-label="Toggle full map overview">Overview</button><span class="keyboard">E / A</span></div></div><div class="console"><div class="dpad" aria-label="Movement controls"><button data-dir="u" aria-label="Move up">▲</button><button data-dir="l" aria-label="Move left">◀</button><div class="dcenter">MOVE</div><button data-dir="r" aria-label="Move right">▶</button><button data-dir="d" aria-label="Move down">▼</button></div><div class="console-hint">Tap any building or person to walk automatically<br>WASD / arrows to walk<br>E or Space to interact<br>I notebook · M map</div><div class="console-actions"><button class="action" id="actionBtn" title="Interact with the nearest person or door">A · Interact</button><button id="backBtn">B · Exit/Back</button><button id="notesBtn">Notebook</button><button id="mapBtn">Map</button></div></div></div><aside class="side"><div class="panel" id="casePanel"></div><div class="panel" id="mapPanel"></div><div class="panel" id="scorePanel"></div></aside></div><p class="rotate-note">Tip: tap a doorway or patient marker to walk automatically, or hold the arrows. Landscape mode gives a wider view.</p><p class="muted" style="margin:.6rem 0 0">Fictional cases · training classifications only · ${storageOK?'Saved locally when storage is available.':'Storage unavailable; keep this page open.'}</p>`;canvas=$('gameCanvas');ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;worldCanvas=document.createElement('canvas');worldCanvas.width=960;worldCanvas.height=540;worldCtx=worldCanvas.getContext('2d');worldCtx.imageSmoothingEnabled=false;click('viewBtn',()=>{overview=!overview;$('viewBtn').textContent=overview?'Follow':'Overview';draw(performance.now())});click('fieldTop',fieldPanel);updateSoundButtons();click('actionBtn',interact);click('backBtn',back);click('notesBtn',()=>notebook());click('notesTop',()=>notebook());click('mapBtn',showMap);click('mapTop',showMap);click('menuTop',()=>settings('game'));bindDpad();updateHUD();draw(performance.now())}
 function bindDpad(){document.querySelectorAll('[data-dir]').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();if(modal)return;try{b.setPointerCapture(e.pointerId)}catch(_){}keys.add(b.dataset.dir);b.dataset.pressed='1'});const up=e=>{keys.delete(b.dataset.dir);delete b.dataset.pressed};b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up);b.addEventListener('contextmenu',e=>e.preventDefault())})}
-function updateHUD(){if(screen!=='game'||!$('doneCount'))return;syncAudio();let w=world();$('areaTitle').textContent=S.hq?'CITY HALL / MAYOR + CITY HEALTH OFFICE':S.ward?'GENERAL HOSPITAL / SIX PATIENT BEDS':S.room===null?w.areas[S.area]:w.areas[S.area]+' / Patient '+(S.room+1);$('doneCount').textContent=countDone()+'/20';$('progressBar').style.width=countDone()*5+'%';$('scoreCount').textContent=sumScore();let c=S.room===null?null:current(),p=c?progress(S.room):null;$('casePanel').innerHTML=c?`<div class="eyebrow">Patient ${c.id}</div><h3>${esc(c.name)} · ${esc(c.age)}</h3><p class="muted">Investigate: ${esc(c.disease)}</p>${FIELDS.map(([k,t])=>`<div class="checkrow"><span class="mark">${p.evidence[k]?'✓':'○'}</span>${esc(t)}</div>`).join('')}<button id="reviewCurrent" class="full ${Object.keys(p.evidence).length>=6?'primary':''}" style="margin-top:.65rem">${p.done?'Review completed case':'Review investigation notebook'}</button>`:`<div class="eyebrow">Field objectives</div><h3>${S.hq?'Meet the Mayor and City Health team':S.ward?'Choose a hospital patient':'Locate the next patient'}</h3><p class="muted">${S.hq?'No patients are inside City Hall. Talk to the Mayor, City Health Officer and other staff, then exit and visit a residence or hospital.':S.ward?'Six patients occupy the hospital beds. Walk near a bed and press E/A, or tap a bed and then press E/A. Choose any patient in any order.':'Walk to a numbered patient door and press A or E.'} Inside, interview the patient or proxy, speak to the witness, inspect the environment and read the clinical record.</p><p class="muted">${prefs.difficulty==='beginner'?'Follow the colored icons and check every item in the evidence checklist.':prefs.difficulty==='expert'?'Use clinical judgment to distinguish a risk factor from case evidence.':'Collect all six findings before making a decision.'}</p>`;click('reviewCurrent',()=>notebook(S.room));$('mapPanel').innerHTML=`<div class="eyebrow">Area map</div><div class="minimap">${w.areas.map((a,i)=>`<button class="${S.area===i?'current':''}" data-area="${i}">${esc(a)}<div class="dots">${S.cases.slice(i*5,i*5+5).map((p,j)=>`<span class="dot ${statusClass(p)}">${j+1+i*5}</span>`).join('')}</div>${doneArea(i)}/5</button>`).join('')}</div>`;bindAll('[data-area]',e=>{showMap(+e.dataset.area)});$('scorePanel').innerHTML=`<div class="eyebrow">${S.mode==='group'?'Live leaderboard':'Field score'}</div>${S.teams.map((t,i)=>`<div class="scoreline"><span>${i===S.activeTeam&&S.mode==='group'?'▶ ':''}${esc(t.name)}</span><strong>${t.score}</strong></div>`).join('')}${S.mode==='group'?`<label class="field" style="margin-top:.5rem">Active group<select id="activeTeam">${S.teams.map((t,i)=>`<option value="${i}" ${i===S.activeTeam?'selected':''}>${esc(t.name)}</option>`).join('')}</select></label>`:''}`;if($('activeTeam'))$('activeTeam').onchange=e=>{S.activeTeam=+e.target.value;save();updateHUD()}}
-function fieldPanel(){if(!S||screen!=='game'||modal)return;let c=S.room!==null?current():null,p=c?progress(S.room):null;openModal('field','Field operations',`<div class="eyebrow">${esc(world().areas[S.area])}</div><h2>${countDone()}/20 patients investigated</h2>${c?`<h3>${esc(c.name)} · ${esc(c.disease)}</h3>${FIELDS.map(([k,t])=>`<div class="checkrow"><span class="mark">${p.evidence[k]?'✓':'○'}</span>${esc(t)}</div>`).join('')}`:'<p>Walk toward a numbered entrance, then press A to investigate.</p>'}<div class="section"><h3>${S.mode==='group'?'Live leaderboard':'Score'}</h3>${S.teams.map((t,i)=>`<div class="scoreline"><span>${i===S.activeTeam&&S.mode==='group'?'▶ ':''}${esc(t.name)}</span><strong>${t.score}</strong></div>`).join('')}${S.mode==='group'?`<label class="field">Active group<select id="mobileTeam">${S.teams.map((t,i)=>`<option value="${i}" ${i===S.activeTeam?'selected':''}>${esc(t.name)}</option>`).join('')}</select></label>`:''}</div><div class="choices"><button id="fieldNotes">Open investigation notebook</button><button id="fieldMap">Open district map</button>${countDone()===20?'<button id="fieldResults">View final results</button>':''}</div>`,`<button id="fieldClose" class="primary">Back to field</button>`);if($('mobileTeam'))$('mobileTeam').onchange=e=>{S.activeTeam=+e.target.value;save();updateHUD();fieldPanelRefresh()};click('fieldNotes',()=>notebook());click('fieldMap',()=>showMap());click('fieldResults',results);click('fieldClose',()=>closeModal())}
+function updateHUD(){if(screen!=='game'||!$('doneCount'))return;syncAudio();let w=world();$('areaTitle').textContent=S.hq?'CITY HALL / MAYOR + CITY HEALTH OFFICE':S.ward?(caseLimit(w)===5?'GENERAL HOSPITAL / 5 CASE BEDS + OBSERVATION':'GENERAL HOSPITAL / SIX CASE BEDS'):S.room===null?w.areas[S.area]:w.areas[S.area]+' / Patient '+(S.room+1);$('doneCount').textContent=countDone()+'/'+caseLimit(w);$('progressBar').style.width=(countDone()/caseLimit(w)*100)+'%';$('scoreCount').textContent=sumScore();let c=S.room===null?null:current(),p=c?progress(S.room):null;$('casePanel').innerHTML=c?`<div class="eyebrow">Patient ${c.id}</div><h3>${esc(c.name)} · ${esc(c.age)}</h3><p class="muted">Investigate: ${esc(c.disease)}</p>${FIELDS.map(([k,t])=>`<div class="checkrow"><span class="mark">${p.evidence[k]?'✓':'○'}</span>${esc(t)}</div>`).join('')}<button id="reviewCurrent" class="full ${Object.keys(p.evidence).length>=6?'primary':''}" style="margin-top:.65rem">${p.done?'Review completed case':'Review investigation notebook'}</button>`:`<div class="eyebrow">Field objectives</div><h3>${S.hq?'Meet the Mayor and City Health team':S.ward?'Choose a hospital patient':'Locate the next patient'}</h3><p class="muted">${S.hq?'No patients are inside City Hall. Talk to the Mayor, City Health Officer and other staff, then exit and visit a residence or hospital.':S.ward?'Six beds are available in the hospital. Walk near a bed and press E/A, or tap a bed and then press E/A. Choose any patient in any order.':'Walk to a numbered patient door and press A or E.'} Inside, interview the patient or proxy, speak to the witness, inspect the environment and read the clinical record.</p><p class="muted">${prefs.difficulty==='beginner'?'Follow the colored icons and check every item in the evidence checklist.':prefs.difficulty==='expert'?'Use clinical judgment to distinguish a risk factor from case evidence.':'Collect all six findings before making a decision.'}</p>`;click('reviewCurrent',()=>notebook(S.room));$('mapPanel').innerHTML=`<div class="eyebrow">Area map</div><div class="minimap">${w.areas.map((a,i)=>`<button class="${S.area===i?'current':''}" data-area="${i}">${esc(a)}<div class="dots">${S.cases.slice(i*5,i*5+5).map((p,j)=>`<span class="dot ${statusClass(p)}">${j+1+i*5}</span>`).join('')}</div>${doneArea(i)}/5</button>`).join('')}</div>`;bindAll('[data-area]',e=>{showMap(+e.dataset.area)});$('scorePanel').innerHTML=`<div class="eyebrow">${S.mode==='group'?'Live leaderboard':'Field score'}</div>${S.teams.map((t,i)=>`<div class="scoreline"><span>${i===S.activeTeam&&S.mode==='group'?'▶ ':''}${esc(t.name)}</span><strong>${t.score}</strong></div>`).join('')}${S.mode==='group'?`<label class="field" style="margin-top:.5rem">Active group<select id="activeTeam">${S.teams.map((t,i)=>`<option value="${i}" ${i===S.activeTeam?'selected':''}>${esc(t.name)}</option>`).join('')}</select></label>`:''}`;if($('activeTeam'))$('activeTeam').onchange=e=>{S.activeTeam=+e.target.value;save();updateHUD()}}
+function fieldPanel(){if(!S||screen!=='game'||modal)return;let c=S.room!==null?current():null,p=c?progress(S.room):null;openModal('field','Field operations',`<div class="eyebrow">${esc(world().areas[S.area])}</div><h2>${countDone()}/${caseLimit(world())} patients investigated</h2>${c?`<h3>${esc(c.name)} · ${esc(c.disease)}</h3>${FIELDS.map(([k,t])=>`<div class="checkrow"><span class="mark">${p.evidence[k]?'✓':'○'}</span>${esc(t)}</div>`).join('')}`:'<p>Walk toward a numbered entrance, then press A to investigate.</p>'}<div class="section"><h3>${S.mode==='group'?'Live leaderboard':'Score'}</h3>${S.teams.map((t,i)=>`<div class="scoreline"><span>${i===S.activeTeam&&S.mode==='group'?'▶ ':''}${esc(t.name)}</span><strong>${t.score}</strong></div>`).join('')}${S.mode==='group'?`<label class="field">Active group<select id="mobileTeam">${S.teams.map((t,i)=>`<option value="${i}" ${i===S.activeTeam?'selected':''}>${esc(t.name)}</option>`).join('')}</select></label>`:''}</div><div class="choices"><button id="fieldNotes">Open investigation notebook</button><button id="fieldMap">Open district map</button>${countDone()===caseLimit(world())?'<button id="fieldResults">View final results</button>':''}</div>`,`<button id="fieldClose" class="primary">Back to field</button>`);if($('mobileTeam'))$('mobileTeam').onchange=e=>{S.activeTeam=+e.target.value;save();updateHUD();fieldPanelRefresh()};click('fieldNotes',()=>notebook());click('fieldMap',()=>showMap());click('fieldResults',results);click('fieldClose',()=>closeModal())}
 function fieldPanelRefresh(){closeModal();fieldPanel()}
 function showMap(focus){if(S?.active&&S.cases[S.active.index].result===null)return;let w=world();openModal('map','District map',`<p class="muted">Walk to the left/right gate to move between areas. You may also use the field transport below. Every patient still requires a physical visit and investigation.</p><div class="choices">${w.areas.map((a,i)=>`<button data-travel="${i}" class="${focus===i?'primary':''}"><b>AREA ${String.fromCharCode(65+i)} — ${esc(a)}</b><div class="dots">${S.cases.slice(i*5,i*5+5).map((p,j)=>`<span class="dot ${statusClass(p)}">${i*5+j+1}</span>`).join('')}</div><small>${doneArea(i)}/5 completed · ${i===S.area?'Current area':'Travel to area'}</small></button>`).join('')}</div><p class="muted">○ Unvisited · amber: evidence collected · green: completed</p>`,`<button id="mapClose">Back to field</button>`);bindAll('[data-travel]',e=>{S.area=+e.dataset.travel;S.room=null;S.x=480;S.y=273;save();closeModal();updateHUD()});click('mapClose',()=>closeModal())}
 function openModal(kind,title,body,footer='',locked=false){if($('toast'))$('toast').classList.add('hidden');keys.clear();document.querySelectorAll('[data-pressed]').forEach(b=>delete b.dataset.pressed);modal=kind;overlay.classList.remove('hidden');$('dialog-title').textContent=title;$('dialogBody').innerHTML=body;$('dialogBody').scrollTop=0;$('dialogFooter').innerHTML=footer;$('dialogFooter').classList.toggle('hidden',!footer);$('timerbar').classList.add('hidden');$('closeDialog').classList.toggle('hidden',locked);document.body.style.overflow='hidden'}
@@ -351,7 +353,7 @@ function closeModal(force=false){if(!force&&S?.active&&['question','feedback'].i
 click('closeDialog',()=>closeModal());function back(){if(modal){closeModal();return}if(S.room!==null){toast('Walk to the exit door, then press A or E.');return}settings('game')}
 function inside(){return S.room!==null}function roomType(i){let a=Math.floor(i/5),slot=i%5,c=world().category;if(a===0)return ['home','home','hospital','clinic','home'][slot];if(a===1)return ['home','home','clinic','home','home'][slot];if(a===2)return 'hospital';return c===0?(world().disease==='Leptospirosis'?'evac':'clinic'):c===1?'market':c===2?'triage':c===3?'school':'clinic'}
 function door(b){return{x:b.x+b.w/2,y:b.side==='top'?b.y+b.h+9:b.y-9}}
-function targets(){if(!S)return[];if(!inside()){let a=BUILDINGS.map((b,i)=>({...door(b),kind:'door',i:S.area*5+i,label:`Enter patient ${S.area*5+i+1} · ${world().cases[S.area*5+i].name}`}));if(S.area>0)a.push({x:24,y:270,kind:'gate',i:S.area-1,label:'Walk to previous area'});if(S.area<3)a.push({x:936,y:270,kind:'gate',i:S.area+1,label:'Walk to next area'});return a}return [{x:235,y:218,kind:'patient',label:'Interview patient / proxy'},{x:710,y:185,kind:'witness',label:'Interview '+current().witnessRole},{x:710,y:407,kind:'records',label:'Review clinical and laboratory record'},{x:235,y:405,kind:'environment',label:'Inspect contextual evidence'},{x:480,y:510,kind:'exit',label:'Exit to the community'}]}
+function targets(){if(!S)return[];if(!inside()){let a=BUILDINGS.map((b,i)=>({...door(b),kind:'door',i:S.area*5+i,label:`Enter patient ${S.area*5+i+1} · ${world().cases[S.area*5+i].name}`}));if(S.area>0)a.push({x:24,y:270,kind:'gate',i:S.area-1,label:'Walk to previous area'});if(S.area<Math.ceil(caseLimit(world())/5)-1)a.push({x:936,y:270,kind:'gate',i:S.area+1,label:'Walk to next area'});return a}return [{x:235,y:218,kind:'patient',label:'Interview patient / proxy'},{x:710,y:185,kind:'witness',label:'Interview '+current().witnessRole},{x:710,y:407,kind:'records',label:'Review clinical and laboratory record'},{x:235,y:405,kind:'environment',label:'Inspect contextual evidence'},{x:480,y:510,kind:'exit',label:'Exit to the community'}]}
 function nearest(){let a=targets().map(t=>({...t,d:Math.hypot(S.x-t.x,S.y-t.y)})).sort((a,b)=>a.d-b.d);return a[0]?.d<=58?a[0]:null}
 function enter(i){sfx('door');S.room=i;S.area=Math.floor(i/5);S.x=480;S.y=425;S.dir='up';save();updateHUD();toast('Patient '+(i+1)+' · '+world().cases[i].name+' — press A to reach next clue')}
 function exitRoom(){sfx('door');let j=S.room%5,b=BUILDINGS[j],d=door(b);S.room=null;S.x=d.x;S.y=d.y+(b.side==='top'?20:-20);S.dir=b.side==='top'?'down':'up';save();updateHUD()}
@@ -389,7 +391,7 @@ function collect(k,v){let p=progress(S.room);if(!p.evidence[k]){p.evidence[k]=v;
 function patientDialogue(latest=''){let c=current(),p=progress(S.room);openModal('interview',`${c.name} · ${c.age}`,`<div class="eyebrow">Patient / caregiver interview · ${esc(c.disease)}</div><p class="muted">Ask for each part of the history. For a child or patient unable to answer, responses come from their caregiver or clinical interview record.</p>${latest?`<div class="evidence"><h3>Recorded response</h3><p>${esc(p.evidence[latest])}</p></div>`:''}<div class="choices">${[['symptoms','What signs and symptoms have been noticed?'],['onset','When did the illness or symptoms begin?'],['exposure','What exposure, contact or travel history is known?']].map(([k,t])=>`<button data-ask="${k}">${p.evidence[k]?'✓ ':''}${esc(t)}</button>`).join('')}</div><p class="muted">Ask about all three findings. The medical record and witness are separate locations in this room.</p>`,`<button id="leaveInterview">Return to field</button><button id="interviewNotes" class="primary">Notebook</button>`);bindAll('[data-ask]',e=>{let k=e.dataset.ask;collect(k,c[k]);patientDialogue(k)});click('leaveInterview',()=>closeModal());click('interviewNotes',()=>notebook(S.room))}
 function witnessDialogue(latest=''){let c=current(),p=progress(S.room);openModal('witness',`${c.witnessRole} interview`, `<div class="eyebrow">Corroborate patient ${c.id}</div><p>“Good day, Officer. What would you like to know about ${esc(c.name)}?”</p>${latest?`<div class="evidence"><h3>${latest==='main'?'Witness statement':'Reliability note'}</h3><p>${esc(latest==='main'?c.witness:'Record this as a witness statement. Verify it against the patient history and clinical or laboratory evidence; a reported exposure or observation is not automatically a confirmed diagnosis.')}</p></div>`:''}<div class="choices"><button id="askWitness">${p.evidence.witness?'✓ ':''}What did you observe or verify about this patient?</button><button id="askReliability">How should I use this information?</button></div>`,`<button id="leaveWitness">Return to field</button><button id="witnessNotes" class="primary">Notebook</button>`);click('askWitness',()=>{collect('witness',c.witness);witnessDialogue('main')});click('askReliability',()=>witnessDialogue('reliability'));click('leaveWitness',()=>closeModal());click('witnessNotes',()=>notebook(S.room))}
 function showFinding(title,k){let c=current(),p=progress(S.room);openModal('finding',title,`<div class="eyebrow">${esc(c.name)} · ${esc(c.disease)}</div><div class="evidence"><h3>${k==='records'?'Record reviewed':'Observation recorded'}</h3><p>${esc(p.evidence[k])}</p></div><p class="muted">${k==='environment'?'This is contextual evidence, not proof of infection.':'Distinguish the recorded test, clinician assessment and unverified results.'}</p>`,`<button id="findingBack">Return to field</button><button id="findingNotes" class="primary">Notebook</button>`);click('findingBack',()=>closeModal());click('findingNotes',()=>notebook(S.room))}
-function notebook(i){if(S.active&&S.cases[S.active.index].result===null)return;i=Number.isInteger(i)?i:S.room!==null?S.room:notebookIndex;notebookIndex=i;let c=world().cases[i],p=progress(i),n=Object.keys(p.evidence).length;if(n===6&&!p.done){p.reviewed=true;save()}openModal('notebook','Investigation notebook',`<div class="flex between"><span class="eyebrow">Patient ${i+1} / 20</span><span class="badge">${p.done?'Completed':n?'Under investigation':'Undiscovered'}</span></div><div class="notebook-tabs">${world().cases.map((v,j)=>`<button data-note="${j}" class="${j===i?'current':''}">${j+1}${progress(j).done?' ✓':Object.keys(progress(j).evidence).length?' •':''}</button>`).join('')}</div>${n||p.done||S.room===i?`<h2>${esc(c.name)} · ${esc(c.age)}</h2><p class="muted">${esc(c.disease)} · ${esc(world().areas[c.area])}</p>`:'<h2>Patient not yet investigated</h2><p>Visit the numbered investigation location to collect evidence.</p>'}<div class="meter"><span style="width:${n/6*100}%"></span></div><p class="muted">${n}/6 evidence items collected</p>${FIELDS.map(([k,t])=>p.evidence[k]?`<div class="evidence"><h3>${esc(t)}</h3><p>${esc(p.evidence[k])}</p></div>`:`<div class="checkrow"><span class="mark">○</span>${esc(t)} — not collected</div>`).join('')}${p.done?`<div class="evidence"><h3>Submitted classification</h3><p>${esc(p.choice||'Timed out')} · Correct: ${esc(c.answer)}</p></div>`:''}${prefs.difficulty==='beginner'&&!p.done&&n===6?'<p class="muted">Consider onset, age, symptoms, epidemiological link and the type of laboratory evidence. Choose the most specific supported classification; do not assume that an exposure confirms infection.</p>':''}`,`<button id="noteBack">Return to field</button>${p.done?'<button id="noteFeedback" class="primary">Read full explanation</button>':`<button id="classify" class="primary" ${n===6&&S.room===i?'':'disabled'}>Open case classification${n===6?'':' ('+n+'/6)'}</button>`}`);bindAll('[data-note]',e=>notebook(+e.dataset.note));click('noteBack',()=>closeModal());click('classify',()=>openQuestion(i));click('noteFeedback',()=>reviewFeedback(i))}
+function notebook(i){if(S.active&&S.cases[S.active.index].result===null)return;i=Number.isInteger(i)?i:S.room!==null?S.room:notebookIndex;notebookIndex=i;let c=world().cases[i],p=progress(i),n=Object.keys(p.evidence).length;if(n===6&&!p.done){p.reviewed=true;save()}openModal('notebook','Investigation notebook',`<div class="flex between"><span class="eyebrow">Patient ${i+1} / ${caseLimit(world())}</span><span class="badge">${p.done?'Completed':n?'Under investigation':'Undiscovered'}</span></div><div class="notebook-tabs">${world().cases.map((v,j)=>`<button data-note="${j}" class="${j===i?'current':''}">${j+1}${progress(j).done?' ✓':Object.keys(progress(j).evidence).length?' •':''}</button>`).join('')}</div>${n||p.done||S.room===i?`<h2>${esc(c.name)} · ${esc(c.age)}</h2><p class="muted">${esc(c.disease)} · ${esc(world().areas[c.area])}</p>`:'<h2>Patient not yet investigated</h2><p>Visit the numbered investigation location to collect evidence.</p>'}<div class="meter"><span style="width:${n/6*100}%"></span></div><p class="muted">${n}/6 evidence items collected</p>${FIELDS.map(([k,t])=>p.evidence[k]?`<div class="evidence"><h3>${esc(t)}</h3><p>${esc(p.evidence[k])}</p></div>`:`<div class="checkrow"><span class="mark">○</span>${esc(t)} — not collected</div>`).join('')}${p.done?`<div class="evidence"><h3>Submitted classification</h3><p>${esc(p.choice||'Timed out')} · Correct: ${esc(c.answer)}</p></div>`:''}${prefs.difficulty==='beginner'&&!p.done&&n===6?'<p class="muted">Consider onset, age, symptoms, epidemiological link and the type of laboratory evidence. Choose the most specific supported classification; do not assume that an exposure confirms infection.</p>':''}`,`<button id="noteBack">Return to field</button>${p.done?'<button id="noteFeedback" class="primary">Read full explanation</button>':`<button id="classify" class="primary" ${n===6&&S.room===i?'':'disabled'}>Open case classification${n===6?'':' ('+n+'/6)'}</button>`}`);bindAll('[data-note]',e=>notebook(+e.dataset.note));click('noteBack',()=>closeModal());click('classify',()=>openQuestion(i));click('noteFeedback',()=>reviewFeedback(i))}
 function openQuestion(i,restore=false){let c=world().cases[i],p=progress(i);if(!restore&&(p.done||!p.reviewed||Object.keys(p.evidence).length!==6||S.room!==i))return;if(!S.active){let duration=+prefs.timer;S.active={index:i,duration,deadline:duration?dateNow()+duration*1000:null,team:S.activeTeam,extra:[]};save();lastTimerKey='';lastTimerSecond=null;sfx('question')}if(S.active.index!==i)return;if(p.result!==null){renderFeedback(i);return}if(S.active.deadline!==null&&dateNow()>=S.active.deadline){finalize(null,true);return}let duration=S.active.duration;openModal('question','Submit case classification',`<div class="eyebrow">${esc(c.disease)} · Patient ${c.id}</div><h2>${esc(c.name)}</h2><p><b>Which is the most specific surveillance classification supported by the collected evidence?</b></p><p class="muted">${S.mode==='group'?'Active group: '+esc(S.teams[S.active.team].name)+'. Record oral answers before the deadline. ':''}All clinical and epidemiological evidence was available in the notebook before this screen.</p><div class="choices" id="answerChoices">${c.options.map((v,j)=>`<button data-answer="${j}">${String.fromCharCode(65+j)}. ${esc(v)}</button>`).join('')}</div>`,``,true);$('timerbar').classList.remove('hidden');$('timerbar').classList.remove('urgent','expired');$('timerbar').innerHTML=`<div class="flex between"><span class="eyebrow">${duration?'AUTOMATIC COUNTDOWN':'UNTIMED DECISION'}</span><span class="time" id="timeValue">${duration?duration:'∞'}</span></div>${duration?'<div class="meter"><span id="timeFill" style="width:100%"></span></div>':''}`;bindAll('[data-answer]',e=>{let now=Date.now();if(S.active.deadline!==null&&now>=S.active.deadline){finalize(null,true);return}finalize(c.options[+e.dataset.answer],false)});tickTimer()}
 function tickTimer(){if(!S?.active||screen!=='game')return;let a=S.active,p=progress(a.index);if(p.result!==null||a.deadline===null)return;let ms=a.deadline-dateNow();if(ms<=0){finalize(null,true);return}if(modal==='question'&&$('timeValue')){let sec=Math.ceil(ms/1000),key=S.world+':'+a.index+':'+a.deadline;if(key!==lastTimerKey){lastTimerKey=key;lastTimerSecond=sec}else if(sec!==lastTimerSecond){lastTimerSecond=sec;sfx(sec<=3?'urgent':'tick')}$('timeValue').textContent=sec;$('timeFill').style.width=Math.max(0,Math.min(100,ms/(a.duration*1000)*100))+'%';$('timerbar').classList.toggle('urgent',ms<=3000)}}
 function finalize(choice,timeout){if(!S?.active)return;let a=S.active,c=world().cases[a.index],p=progress(a.index);if(p.result!==null)return;p.choice=choice;p.result=timeout?'timeout':choice===c.answer?'correct':'incorrect';p.done=true;p.team=a.team;if(p.result==='correct')addScore(100,a.team);save();updateHUD();sfx(p.result==='correct'?'correct':p.result==='timeout'?'timeout':'wrong');renderFeedback(a.index)}
@@ -397,8 +399,8 @@ function whyWrong(c,p){if(p.result!=='incorrect')return '';let v=p.choice,criter
 function explanationHTML(c,p){return `<div class="explain">${c.education.map(([h,t],j)=>`<section><h3>${j+1}. ${esc(h)}</h3><p>${esc(t)}</p></section>`).join('')}</div>`}
 function renderFeedback(i){let c=world().cases[i],p=progress(i),ok=p.result==='correct',expired=p.result==='timeout',status=ok?'CORRECT CLASSIFICATION!':expired?"TIME'S UP!":'INCORRECT CLASSIFICATION.';let others=S.mode==='group'?S.teams.map((t,j)=>j===p.team?'':`<label class="team-check"><input type="checkbox" data-extra="${j}" ${S.active.extra?.includes(j)?'checked':''}>${esc(t.name)}</label>`).join(''):'';openModal('feedback',`Investigation result · Patient ${i+1}`,`<div class="feedback-head ${ok?'':'wrong'}"><b>${status}</b><div>Correct classification: <strong>${esc(c.answer)}</strong> · ${esc(c.disease)}</div><div>${ok?'+100 classification points':expired?'Unanswered · 0 classification points':'0 classification points'}</div></div><div class="choices">${c.options.filter(v=>v===c.answer||v===p.choice).map(v=>`<button disabled class="${v===c.answer?'good':v===p.choice?'bad':''}">${v===c.answer?'✓ CORRECT — ':v===p.choice?'✗ SELECTED — ':''}${esc(v)}</button>`).join('')}</div>${others?'<button id="jumpTeam" class="full">Jump to other group scoring ↓</button>':''}${whyWrong(c,p)?`<div class="evidence"><h3>Why your selection was incorrect</h3><p>${esc(whyWrong(c,p))}</p></div>`:''}${explanationHTML(c,p)}${others?`<div class="evidence" id="teamAward"><h3>Facilitator: other correct oral responses</h3><p>Mark only groups that gave the correct response before the deadline. Each selected group receives +100 once when you continue.</p>${others}</div>`:''}`,`<button id="nextInvestigation" class="primary full">Continue Investigation →</button>`,true);document.querySelectorAll('[data-extra]').forEach(e=>e.onchange=()=>{let j=+e.dataset.extra;let a=S.active.extra||[];S.active.extra=e.checked?[...new Set([...a,j])]:a.filter(v=>v!==j);save()});click('jumpTeam',()=>$('teamAward').scrollIntoView({block:'start'}));click('nextInvestigation',continueCase)}
 function reviewFeedback(i){let c=world().cases[i],p=progress(i);openModal('review','Educational review · Patient '+(i+1),`<div class="feedback-head"><b>${esc(c.answer)}</b><div>${esc(c.name)} · ${esc(c.disease)}</div><small>Your response: ${esc(p.choice||'Timed out')}</small></div>${whyWrong(c,p)?`<div class="evidence"><h3>Why your selection was incorrect</h3><p>${esc(whyWrong(c,p))}</p></div>`:''}${explanationHTML(c,p)}`,`<button id="reviewBack" class="primary">Back to notebook</button>`);click('reviewBack',()=>notebook(i))}
-function continueCase(){if(!S.active)return;let a=S.active,p=progress(a.index);if(p.result===null)return;for(let j of (a.extra||[])){if(j!==p.team&&!p.extra.includes(j)){addScore(100,j);p.extra.push(j)}}S.active=null;save();closeModal(true);updateHUD();if(countDone()===20){sfx('complete');results();return}if(doneArea(S.area)===5&&!(S.chapterDone||[]).includes(S.area)){S.chapterDone=[...(S.chapterDone||[]),S.area];save();showChapterComplete(S.area);return}toast('Investigation filed. Exit the room to find the next patient.')}
-function results(){let total=countDone(),correct=S.cases.filter(p=>p.result==='correct').length,wrong=S.cases.filter(p=>p.result==='incorrect').length,timeout=S.cases.filter(p=>p.result==='timeout').length,unresolved=S.cases.filter((p,i)=>p.done&&world().cases[i].answer==='Insufficient information').length,witness=S.cases.filter(p=>p.evidence.witness).length,environment=S.cases.filter(p=>p.evidence.environment).length;openModal('results','SURVEILLANCE INVESTIGATION COMPLETED!',`<div class="eyebrow">${esc(world().name)}</div><h2>Field mission report</h2><div class="result-grid">${[['Patients investigated',total+'/20'],['Correct classifications',correct],['Incorrect classifications',wrong],['Timed out',timeout],['Cases requiring information',unresolved],['Accuracy',Math.round(correct/Math.max(1,total)*100)+'%'],['Witnesses interviewed',witness],['Environmental clues',environment],['Total score',sumScore()]].map(([k,v])=>`<div><small>${esc(k)}</small><b>${v}</b></div>`).join('')}</div><div class="section"><h3>${S.mode==='group'?'Final team ranking':'Final score'}</h3>${[...S.teams].sort((a,b)=>b.score-a.score).map((t,i)=>`<div class="scoreline"><span>${i+1}. ${esc(t.name)}</span><strong>${t.score}</strong></div>`).join('')}</div><div class="evidence"><h3>Achievement unlocked: Field investigator</h3><p>All twenty case reports are filed. Review how clinical criteria, exposure history and test evidence support surveillance decisions. ${S.mode==='group'?'Accuracy above reflects the primary submitted answer for each patient; the leaderboard also includes verified oral responses.':''}</p></div>`,`<button id="resultHome">Choose another world</button><button id="resultReview">Review case notebook</button><button id="resultContinue" class="primary">Return to field</button>`);click('resultHome',home);click('resultReview',()=>notebook(0));click('resultContinue',()=>closeModal())}
+function continueCase(){if(!S.active)return;let a=S.active,p=progress(a.index);if(p.result===null)return;for(let j of (a.extra||[])){if(j!==p.team&&!p.extra.includes(j)){addScore(100,j);p.extra.push(j)}}S.active=null;save();closeModal(true);updateHUD();if(countDone()===caseLimit(world())){sfx('complete');results();return}if(doneArea(S.area)===5&&!(S.chapterDone||[]).includes(S.area)){S.chapterDone=[...(S.chapterDone||[]),S.area];save();showChapterComplete(S.area);return}toast('Investigation filed. Exit the room to find the next patient.')}
+function results(){let total=countDone(),correct=S.cases.filter(p=>p.result==='correct').length,wrong=S.cases.filter(p=>p.result==='incorrect').length,timeout=S.cases.filter(p=>p.result==='timeout').length,unresolved=S.cases.filter((p,i)=>p.done&&world().cases[i].answer==='Insufficient information').length,witness=S.cases.filter(p=>p.evidence.witness).length,environment=S.cases.filter(p=>p.evidence.environment).length;openModal('results','SURVEILLANCE INVESTIGATION COMPLETED!',`<div class="eyebrow">${esc(world().name)}</div><h2>Field mission report</h2><div class="result-grid">${[['Patients investigated',total+'/'+caseLimit(world())],['Correct classifications',correct],['Incorrect classifications',wrong],['Timed out',timeout],['Cases requiring information',unresolved],['Accuracy',Math.round(correct/Math.max(1,total)*100)+'%'],['Witnesses interviewed',witness],['Environmental clues',environment],['Total score',sumScore()]].map(([k,v])=>`<div><small>${esc(k)}</small><b>${v}</b></div>`).join('')}</div><div class="section"><h3>${S.mode==='group'?'Final team ranking':'Final score'}</h3>${[...S.teams].sort((a,b)=>b.score-a.score).map((t,i)=>`<div class="scoreline"><span>${i+1}. ${esc(t.name)}</span><strong>${t.score}</strong></div>`).join('')}</div><div class="evidence"><h3>Achievement unlocked: Field investigator</h3><p>All ${caseLimit(world())} case reports are filed. Review how clinical criteria, exposure history and test evidence support surveillance decisions. ${S.mode==='group'?'Accuracy above reflects the primary submitted answer for each patient; the leaderboard also includes verified oral responses.':''}</p></div>`,`<button id="resultHome">Choose another world</button><button id="resultReview">Review case notebook</button><button id="resultContinue" class="primary">Return to field</button>`);click('resultHome',home);click('resultReview',()=>notebook(0));click('resultContinue',()=>closeModal())}
 // Pixel artwork and movement. All art is drawn locally on the canvas.
 function rect(g,x,y,w,h,color){g.fillStyle=color;g.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))}
 function tree(g,x,y){rect(g,x-5,y-17,10,25,'#775538');rect(g,x-19,y-33,38,19,'#2c7059');rect(g,x-14,y-43,28,18,'#3a8e65');rect(g,x-23,y-25,46,17,'#3b845e');rect(g,x-9,y-41,13,12,'#67ad76')}
@@ -436,7 +438,7 @@ function outdoor(g,t){let w=world(),a=S.area,wet=w.disease==='Leptospirosis',mos
  if(w.disease==='Rabies'){let x=817+Math.sin(t/650)*20;rect(g,x,333,29,15,'#a7724e');rect(g,x+24,326,13,15,'#a7724e');rect(g,x+29,323,6,6,'#694a37');rect(g,x+5,345,5,8,'#644d3e');rect(g,x+21,345,5,8,'#644d3e')}
  if(w.category===1){for(let x of [18,900]){rect(g,x,325,36,30,'#a17e53');rect(g,x-3,315,42,12,'#d38561');rect(g,x,315,12,12,'#eee2bd')}}
  if(w.category>=3){for(let [x,y] of [[28,197],[913,201]]){rect(g,x-16,y-8,32,24,'#ecede0');rect(g,x-3,y-5,6,18,'#bb4f55');rect(g,x-9,y+1,18,6,'#bb4f55')}}
- if(S.area>0){rect(g,0,244,31,52,'#274b55');textCanvas(g,'◀',15,275,'#fff',21)}if(S.area<3){rect(g,929,244,31,52,'#274b55');textCanvas(g,'▶',944,275,'#fff',21)}
+ if(S.area>0){rect(g,0,244,31,52,'#274b55');textCanvas(g,'◀',15,275,'#fff',21)}if(S.area<Math.ceil(caseLimit(world())/5)-1){rect(g,929,244,31,52,'#274b55');textCanvas(g,'▶',944,275,'#fff',21)}
  textCanvas(g,`AREA ${String.fromCharCode(65+a)}  •  ${w.areas[a].toUpperCase()}`,480,34,'#17383e',17);
  if(wet&&prefs.effects!=='reduced'){g.strokeStyle='#c3e1ef99';g.lineWidth=2;g.beginPath();for(let j=0;j<36;j++){let x=(j*137+t*.18)%990,y=(j*83+t*.37)%540;g.moveTo(x,y);g.lineTo(x-7,y+16)}g.stroke()} drawExtraEnvironment(g,t);
 }
@@ -490,7 +492,7 @@ function home(){
  try{window.scrollTo(0,0)}catch(e){}
  const saved=S?countDone():0;
  app.innerHTML=header('Choose your disease story',`<button id="homeSettings">⚙ Settings</button>`)+
- `<section class="hero"><div><div class="eyebrow">21 playable disease stories · ${TOTAL_PATIENTS} patient records</div><h1 class="pixel">DISEASE<br>SURVEILLANCE</h1><h2>THE OUTBREAK ADVENTURE</h2><p>Explore a city, visit City Hall and the General Hospital, interview witnesses, inspect environmental clues, and determine which cases meet the surveillance definition.</p><p class="muted">Choose a disease story below. Every story has <b>20 separate patient investigations</b>. On phones, tap an entrance or use the D-pad.</p><div class="flex">${S?`<button class="primary" id="resume">▶ Continue ${esc(world().disease)} (${saved}/20)</button>`:''}<span class="badge">Offline-ready HTML</span><span class="badge">Touch + keyboard</span></div></div><canvas id="heroArt" class="hero-art" width="480" height="270" aria-label="Pixel-art city hall and hospital"></canvas></section>`+
+ `<section class="hero"><div><div class="eyebrow">21 playable disease stories · ${TOTAL_PATIENTS} patient records</div><h1 class="pixel">DISEASE<br>SURVEILLANCE</h1><h2>THE OUTBREAK ADVENTURE</h2><p>Explore a city, visit City Hall and the General Hospital, interview witnesses, inspect environmental clues, and determine which cases meet the surveillance definition.</p><p class="muted">Choose a disease story below. Most stories have <b>10 patient investigations</b>; Acute Flaccid Paralysis has <b>5</b>. On phones, tap an entrance or use the D-pad.</p><div class="flex">${S?`<button class="primary" id="resume">▶ Continue ${esc(world().disease)} (${saved}/${caseLimit(world())})</button>`:''}<span class="badge">Offline-ready HTML</span><span class="badge">Touch + keyboard</span></div></div><canvas id="heroArt" class="hero-art" width="480" height="270" aria-label="Pixel-art city hall and hospital"></canvas></section>`+
  `<h2>Select surveillance category</h2><div id="categoryTabs" class="category-tabs" aria-label="Surveillance categories"></div><div class="flex between"><h2 id="categoryTitle"></h2><span class="muted" id="categoryCount"></span></div><div id="storyGrid" class="story-grid"></div>`+
  `<p class="muted" style="margin-top:1rem">Educational simulation with fictional patient identities. Surveillance classification does not replace clinical assessment. ${storageOK?'Progress is saved separately for every disease story in this browser.':'Local saving is unavailable in this browser.'}</p>`;
  click('resume',resume);click('homeSettings',()=>settings('home'));drawHero();renderStorySelection();updateSoundButtons();
@@ -503,11 +505,11 @@ function renderStorySelection(){
  tab.innerHTML=CATEGORIES.map((c,i)=>`<button type="button" class="${chosenCategory===i?'current':''}" data-category="${i}" aria-pressed="${chosenCategory===i}"><b>${c.icon} ${esc(c.name)}</b></button>`).join('');
  $('categoryTitle').textContent=CATEGORIES[chosenCategory].name;
  const stories=WORLDS.filter(w=>w.category===chosenCategory);
- $('categoryCount').textContent=stories.length+' stories · 20 patients each';
+ $('categoryCount').textContent=stories.length+' stories · 10 patients each, AFP 5';
  grid.innerHTML=stories.map(w=>{
   const p=storySaves[w.index],n=p?.cases?.filter(x=>x.done).length||0;
   const color=['#82dcb3','#ffd37d','#83bde9','#c7a9ee','#ffa998'][w.category];
-  return `<div class="story-card panel" style="--storycolor:${color}"><div class="eyebrow">STORY ${String(w.index+1).padStart(2,'0')} · ${esc(w.disease)}</div><b>${esc(w.story)}</b><p>${esc(w.intro)}</p><div class="story-footer"><span class="badge">${n}/20 CASES</span><div class="flex"><button data-start-story="${w.index}" class="primary">${n?'New':'Play'} story →</button>${p?`<button data-resume-story="${w.index}">Resume</button>`:''}</div></div></div>`
+  return `<div class="story-card panel" style="--storycolor:${color}"><div class="eyebrow">STORY ${String(w.index+1).padStart(2,'0')} · ${esc(w.disease)}</div><b>${esc(w.story)}</b><p>${esc(w.intro)}</p><div class="story-footer"><span class="badge">${n}/${caseLimit(w)} CASES</span><div class="flex"><button data-start-story="${w.index}" class="primary">${n?'New':'Play'} story →</button>${p?`<button data-resume-story="${w.index}">Resume</button>`:''}</div></div></div>`
  }).join('');
  bindAll('[data-category]',e=>{chosenCategory=+e.dataset.category;renderStorySelection()});
  bindAll('[data-start-story]',e=>{setupWorld=+e.dataset.startStory;setup()});
@@ -522,13 +524,13 @@ function showChapterComplete(a){
   'All district investigations are complete.'
  ][a]||'Chapter complete';
  openModal('chapter','CHAPTER '+(a+1)+' COMPLETE!',
- `<div class="intro-scene"><div class="eyebrow">${esc(w.story)} · ${esc(w.disease)}</div><h2>📻 City Health Office update</h2><p>${esc(text)}</p><div class="result-grid"><div><small>Patients investigated</small><b>${countDone()}/20</b></div><div><small>Next destination</small><b>${next?esc(next):'Mission completed'}</b></div></div></div>`,
+ `<div class="intro-scene"><div class="eyebrow">${esc(w.story)} · ${esc(w.disease)}</div><h2>📻 City Health Office update</h2><p>${esc(text)}</p><div class="result-grid"><div><small>Patients investigated</small><b>${countDone()}/${caseLimit(world())}</b></div><div><small>Next destination</small><b>${next?esc(next):'Mission completed'}</b></div></div></div>`,
  `<button class="primary" id="chapterContinue">Continue the story →</button>`);
  click('chapterContinue',()=>{closeModal();if(next)toast('Open Map to travel to '+next+'.')});
 }
 function showStoryIntro(){
  const w=world();openModal('story','📻 City Health Office — Mission Dispatch',
- `<div class="intro-scene"><div class="eyebrow">${esc(w.disease)} · ${esc(w.story)}</div><h2>${esc(w.intro)}</h2><p>You're a Disease Surveillance Officer. The City Health Officer has assigned you to investigate <strong>20 patients</strong> across four areas:</p><ol><li>City Hall: meet the Mayor and City Health Officer (no patients)</li><li>Residential and clinical investigation sites</li><li>Residential house-to-house visits</li><li>General Hospital patient wards</li><li>${esc(w.hotspot)}</li></ol><p>Start by visiting City Hall to meet the Mayor and surveillance staff. Patient 1 is in a nearby residence, not inside City Hall. Speak with patients and witnesses, inspect environmental clues and medical records, then open the Notebook to classify each case. The countdown begins automatically when you open a classification question—not during interviews.</p></div>`,
+ `<div class="intro-scene"><div class="eyebrow">${esc(w.disease)} · ${esc(w.story)}</div><h2>${esc(w.intro)}</h2><p>You're a Disease Surveillance Officer. The City Health Officer has assigned you to investigate <strong>${caseLimit(w)} patients</strong> across ${w.areas.length} ${w.areas.length===1?'area':'areas'}:</p><ol><li>City Hall: meet the Mayor and City Health Officer (no patients)</li><li>Residential and clinical investigation sites</li><li>Residential house-to-house visits</li><li>General Hospital patient wards</li><li>${esc(w.hotspot)}</li></ol><p>Start by visiting City Hall to meet the Mayor and surveillance staff. Patient 1 is in a nearby residence, not inside City Hall. Speak with patients and witnesses, inspect environmental clues and medical records, then open the Notebook to classify each case. The countdown begins automatically when you open a classification question—not during interviews.</p></div>`,
  `<button id="startPatrol" class="primary full">Begin patrol →</button>`);
  click('startPatrol',()=>{closeModal();toast('Tap a doorway to walk there, or hold the D-pad. Use A to interact.')});
 }
@@ -867,7 +869,7 @@ function targets(){
  }
  if(S.area===0){const d=door(PATIENT_ONE_HOME);a.push({...d,kind:'door',i:0,label:'Visit patient 1 / '+world().cases[0].name})}
  if(S.area>0)a.push({x:24,y:270,kind:'gate',i:S.area-1,label:'Go to previous district'});
- if(S.area<3)a.push({x:936,y:270,kind:'gate',i:S.area+1,label:'Go to next district'});
+ if(S.area<Math.ceil(caseLimit(world())/5)-1)a.push({x:936,y:270,kind:'gate',i:S.area+1,label:'Go to next district'});
  return [...a,...others];
 }
 function nearest(){
@@ -946,7 +948,7 @@ function roleLead(p){
  if(p.role==='Mayor')return 'Our City Health Office is coordinating the '+name+' surveillance investigation. '+lead;
  if(p.id==='city-health')return 'Document symptom onset, clinical findings, epidemiological exposure and laboratory results before classification. In this story, 20 individual patients require investigation.';
  if(p.id==='reception')return 'The Mayor is in the office at the upper right. Dr. Santos is in the City Health Office at the upper left. The exit is at the bottom.';
- if(p.id==='surveillance')return 'We have '+countDone()+' of 20 patient investigations completed. Patient 1 is in the small residence outside; patients are not examined in City Hall.';
+ if(p.id==='surveillance')return 'We have '+countDone()+' of '+caseLimit(world())+' patient investigations completed. Patient 1 is in the small residence outside; patients are not examined in City Hall.';
  if(p.id==='guard')return 'Good day, Officer. City Hall, a hospital, houses and clinics are open for investigation. Look for entrance markers.';
  if(p.id==='bhw')return 'Some households have mentioned symptoms relevant to '+name+'. Please collect individual patient histories before deciding whether each report meets the surveillance definition.';
  if(p.id==='vendor')return 'I have seen your surveillance team in the district. It is important to ask where people were and when their symptoms started.';
@@ -957,7 +959,7 @@ function roleLead(p){
  if(p.id==='teacher')return 'I can share what school staff noticed, but reports still need verification. Ask about symptom onset and whether the information belongs to a specific patient.';
  if(p.id==='shopper')return 'I have seen health workers visiting neighbors. I can tell you what I observed, but the patient interviews are the most important part of classification.';
  if(p.id==='care-npc')return 'I can help direct you to the patient interview, witness, record review and environmental investigation stations.';
- if(p.id==='ward-nurse')return 'There are six occupied hospital beds here. You may choose any patient to investigate. Return to the ward after reviewing an individual case.';
+ if(p.id==='ward-nurse')return `There are six occupied beds here. ${caseLimit(world())===5?'Five are active investigations; the other is an observation bed.':'Six have investigation case files.'} Choose a patient when ready.`;
  if(p.id==='ward-doctor')return 'Review the signs, symptoms, exposures and available records for each patient separately. Similar symptoms do not guarantee the same surveillance classification.';
  if(p.id==='ward-attendant')return 'Need help finding a bed? Each patient has a number above the bed. Choose freely; there is no required interview order.';
  return 'Welcome, Officer. The City Health Office is coordinating field investigations in this district.';
@@ -1073,7 +1075,7 @@ function npcOptions(n){
    {id:'brief',ask:'What is the city investigating?',reply:`The City Health Office is reviewing reports relevant to ${w.disease}. ${w.intro} We need careful case investigations, not assumptions about an outbreak.`,record:true},
    {id:'residents',ask:'How are the residents doing?',reply:'People have different concerns. Some want a clear update, and others want to know where to seek care. Please listen to them, but verify each report before using it.'},
    {id:'team',ask:'Who should I coordinate with?',reply:'Speak with our City Health Officer and surveillance analyst. The hospital and barangay health workers also have useful information.'},
-   {id:'report',ask:'Can I submit my final report?',reply:count===20?'Yes. All 20 patient investigations are complete. You may review your final report now.':`You have completed ${count} out of 20 patient investigations. Return after reviewing the remaining cases.`}
+   {id:'report',ask:'Can I submit my final report?',reply:count===caseLimit(world())?'Yes. All ' + caseLimit(world()) + ' patient investigations are complete. You may review your final report now.':`You have completed ${count} out of ${caseLimit(world())} patient investigations. Return after reviewing the remaining cases.`}
   ];
   case 'city-health':return [
    {id:'status',ask:'What evidence do we still need?',reply:`We have ${count} of 20 completed case classifications. For the others, collect symptoms, onset, relevant exposures, records, and witness statements.`,record:true},
@@ -1088,7 +1090,7 @@ function npcOptions(n){
    {id:'exit',ask:'How do I get back outside?',reply:'The exit is at the bottom of the hall. Walk to the door and press E or the on-screen A button.'}
   ];
   case 'surveillance':return [
-   {id:'register',ask:'How are the case registers organized?',reply:`There are 20 separate patient investigations in the ${w.disease} story. We track their reports individually, including incomplete information.`,record:true},
+   {id:'register',ask:'How are the case registers organized?',reply:`There are ${caseLimit(w)} separate patient investigations in the ${w.disease} story. We track their reports individually, including incomplete information.`,record:true},
    {id:'progress',ask:'What is our progress?',reply:`We have completed ${count} classifications. I still need to check each pending record before the final report can be reviewed.`},
    {id:'privacy',ask:'Can witnesses identify a diagnosis?',reply:'Witnesses can corroborate dates and exposures. The surveillance classification depends on the applicable case definition and verified evidence.'},
    {id:'coffee',ask:'How is your shift going?',reply:'Busy but manageable. I was sorting the reports by investigation status instead of trying to finish them all at once.'}
@@ -1245,7 +1247,7 @@ function talkToPerson(id,question='welcome'){
  }
  const lines=currentNPCChat.lines.slice(-6).map(line=>`<div class="npc-line ${line.speaker==='YOU'?'npc-player-line':'npc-resident-line'}"><span class="npc-speaker">${esc(line.speaker)}</span><p>${esc(line.text)}</p></div>`).join('');
  const buttons=options.map(entry=>`<button data-npc-ask="${esc(entry.id)}">${esc(entry.ask)}</button>`).join('');
- const finalButton=(n.id==='mayor'&&countDone()===20)?'<p><button id="mayorFinalReport" class="primary full">Review final surveillance report</button></p>':'';
+ const finalButton=(n.id==='mayor'&&countDone()===caseLimit(world()))?'<p><button id="mayorFinalReport" class="primary full">Review final surveillance report</button></p>':'';
  const address=n.role==='Mayor'?'the Mayor':n.name.startsWith('Dr. ')?'Dr. '+n.name.split(' ')[1]:n.name.split(' ')[0];
  openModal('npc',`${n.name} · ${n.role}`,`<div class="eyebrow">${esc(world().areas[S.area])} · ${esc(n.role)}</div><div class="npc-chat-log">${lines}</div><h3 class="npc-ask-heading">What would you like to ask ${esc(address)}?</h3><div class="choices npc-chat-choices">${buttons}</div>${finalButton}<p class="muted">Community conversations provide leads and local context, not confirmed diagnoses.</p>`,`<button id="endNPC" class="primary">Thank you — end conversation</button>`);
  const chatLog=document.querySelector('.npc-chat-log');if(chatLog&&question!=='welcome')chatLog.scrollTop=chatLog.scrollHeight;
@@ -1397,7 +1399,7 @@ function showMap(focus){
 
 
 // ===== PLAYER CHOICE UPDATE: E/A is never an automatic next-clue command =====
-const HOSPITAL_BED_CASES=[2,10,11,12,13,14];
+const HOSPITAL_BED_CASES=[2,5,6,7,8,9];
 const HOSPITAL_BED_COORDS=[{x:194,y:202},{x:480,y:202},{x:770,y:202},{x:194,y:389},{x:480,y:389},{x:770,y:389}];
 let selectedTargetKey=null;
 function targetKey(t){return t.kind+':'+(t.npcId??t.clueId??t.caseIndex??t.i??t.name??'main')}
@@ -1454,7 +1456,7 @@ function drawExtraEnvironment(g,t){
 function hospitalWard(g,t){
  rect(g,0,0,960,540,'#33545f');rect(g,24,24,912,492,'#dbe5e4');
  for(let x=34;x<920;x+=38)for(let y=78;y<515;y+=38)rect(g,x,y,36,36,(x+y)%3?'#e3e9e5':'#d6e2df');
- rect(g,24,24,912,56,'#547f8d');textCanvas(g,'GENERAL HOSPITAL  /  SIX-PATIENT SURVEILLANCE WARD',480,57,'#fbf9e9',18);
+ rect(g,24,24,912,56,'#547f8d');textCanvas(g,'GENERAL HOSPITAL  /  PATIENT SURVEILLANCE WARD',480,57,'#fbf9e9',18);
  textCanvas(g,'SELECT ANY PATIENT BED • E/A TO INVESTIGATE',480,97,'#284b56',13);
  HOSPITAL_BED_COORDS.forEach((p,k)=>{
   const i=HOSPITAL_BED_CASES[k],c=world().cases[i],state=progress(i);
@@ -1485,7 +1487,7 @@ function targets(){
  }
  if(S.area===0){const d=door(PATIENT_ONE_HOME);a.push({...d,kind:'door',i:0,label:'Visit patient 1 / '+world().cases[0].name})}
  if(S.area>0)a.push({x:24,y:270,kind:'gate',i:S.area-1,label:'Walk to previous district'});
- if(S.area<3)a.push({x:936,y:270,kind:'gate',i:S.area+1,label:'Walk to next district'});
+ if(S.area<Math.ceil(caseLimit(world())/5)-1)a.push({x:936,y:270,kind:'gate',i:S.area+1,label:'Walk to next district'});
  const petTargets=world().disease==='Rabies'?petSpots().map((p,i)=>({x:p.x,y:p.y,kind:'pet',clueId:'pet-'+i,label:'Observe '+p.type+' '+(i+1)+' safely',petType:p.type})):[];
  return [...a,...people,...sceneClues(),...petTargets];
 }
@@ -1589,7 +1591,7 @@ function draw(t){
   g.strokeStyle='#ffe1a1';g.lineWidth=3;g.beginPath();g.arc(n.x,n.y-7,30,0,Math.PI*2);g.stroke();
   label='E / A: '+n.label+'  ·  Tab to choose another';
  }else if(S.hq)label='Talk to the Mayor or staff. Exit is at the bottom.';
- else if(S.ward)label='Six patients: choose any bed, or exit the ward.';
+ else if(S.ward)label='Choose an active patient bed, or exit the ward.';
  else if(S.room!==null)label='Choose patient, witness, records or environment in any order.';
  else label='Talk to walking people, explore houses, or inspect environmental clues.';
  if($('prompt'))$('prompt').textContent=label;
@@ -1681,10 +1683,10 @@ function storySymbol(w){
 }
 function savedCount(s){return Array.isArray(s?.cases)?s.cases.filter(c=>c&&c.done).length:0}
 function playerCareer(){
- const all=Object.values(storySaves).filter(s=>s&&s.version===7&&Array.isArray(s.cases)&&s.cases.length===20);
- const cases=all.reduce((n,s)=>n+savedCount(s),0),stories=all.filter(s=>savedCount(s)===20).length;
+ const all=Object.values(storySaves).filter(s=>s&&s.version===7&&Array.isArray(s.cases)&&s.cases.length===caseLimit(WORLDS[s.world]));
+ const cases=all.reduce((n,s)=>n+savedCount(s),0),stories=all.filter(s=>savedCount(s)===caseLimit(WORLDS[s.world])).length;
  const rank=stories>=10?'Chief Epidemiology Investigator':stories>=4?'Outbreak Response Lead':stories>=1?'Field Epidemiologist':cases>=10?'Community Investigator':'Trainee Investigator';
- const next=stories>=10?420:stories>=4?200:stories>=1?80:cases>=10?20:10;
+ const next=stories>=10?TOTAL_PATIENTS:stories>=4?100:stories>=1?30:cases>=10?20:10;
  return {cases,stories,rank,next};
 }
 const _oldHomeEnhanced=home;
@@ -1699,16 +1701,16 @@ home=function(){
   <div class="subtitle">THE OUTBREAK ADVENTURE</div>
   <p>Every neighborhood has a story. Meet the people, visit City Hall and the hospital, gather evidence and make the call. You're the investigator.</p>
   <div class="hero-cta">
-   ${S?`<button id="resume" class="primary">▶ Continue ${esc(world().disease)} · ${resumeCount}/20</button>`:`<button id="jumpStories" class="primary">Explore disease stories →</button>`}
+   ${S?`<button id="resume" class="primary">▶ Continue ${esc(world().disease)} · ${resumeCount}/${caseLimit(world())}</button>`:`<button id="jumpStories" class="primary">Explore disease stories →</button>`}
    <button id="learnGame" class="secondary">⌨ How to play</button>
   </div>
   <div class="hero-pills"><span>🕹️ Walking adventure</span><span>📱 Phone + desktop</span><span>🔒 Saves on this device</span></div>
  </div><div class="hero-visual">
   <canvas id="heroArt" class="hero-art" width="480" height="270" aria-label="Pixel art of City Hall, hospital and a field investigator"></canvas>
-  <div class="visual-caption"><span><i class="live-dot"></i>THE CITY IS WAITING</span><span>21 STORIES · 420 CASES</span></div>
+  <div class="visual-caption"><span><i class="live-dot"></i>THE CITY IS WAITING</span><span>21 STORIES · ${TOTAL_PATIENTS} CASES</span></div>
  </div></section>
  <div class="career-strip" aria-label="Career progress dashboard">
-  <div class="career-card"><div class="eyebrow">🎖️ Your investigator dossier</div><div class="rank-name">${esc(career.rank)}</div><div class="meter"><span style="width:${Math.min(100,career.cases/420*100)}%"></span></div><span>Your progress is stored on this browser${storageOK?'.':' when browser storage is available.'}</span><div class="save-actions"><button id="exportSave" type="button">↓ Back up progress</button><button id="importSave" type="button">↑ Restore backup</button><input id="importSaveFile" type="file" accept=".json,application/json" style="display:none" aria-label="Choose a progress backup file"></div></div>
+  <div class="career-card"><div class="eyebrow">🎖️ Your investigator dossier</div><div class="rank-name">${esc(career.rank)}</div><div class="meter"><span style="width:${Math.min(100,career.cases/TOTAL_PATIENTS*100)}%"></span></div><span>Your progress is stored on this browser${storageOK?'.':' when browser storage is available.'}</span><div class="save-actions"><button id="exportSave" type="button">↓ Back up progress</button><button id="importSave" type="button">↑ Restore backup</button><input id="importSaveFile" type="file" accept=".json,application/json" style="display:none" aria-label="Choose a progress backup file"></div></div>
   <div class="career-card"><strong>${career.stories}<small> / ${WORLDS.length}</small></strong><span>Stories completed</span></div>
   <div class="career-card"><strong>${career.cases}<small> / ${TOTAL_PATIENTS}</small></strong><span>Investigations filed</span></div>
   <div class="career-card"><strong>05</strong><span>Surveillance worlds</span></div>
@@ -1731,16 +1733,16 @@ renderStorySelection=function(){
  tab.innerHTML=CATEGORIES.map((c,i)=>`<button type="button" class="${chosenCategory===i?'current':''}" data-category="${i}" aria-pressed="${chosenCategory===i}"><b>${c.icon} ${esc(c.name)}</b></button>`).join('');
  const stories=WORLDS.filter(w=>q?([w.disease,w.story,w.intro,CATEGORIES[w.category].name].join(' ').toLocaleLowerCase().includes(q)):w.category===chosenCategory);
  $('categoryTitle').textContent=q?'Search results':CATEGORIES[chosenCategory].name;
- $('categoryCount').textContent=q?`${stories.length} stories found`:`${stories.length} stories · 20 patients each`;
+ $('categoryCount').textContent=q?`${stories.length} stories found`:`${stories.length} stories · 10 patients each (AFP 5)`;
  grid.innerHTML=stories.length?stories.map(w=>{
   const p=storySaves[w.index],n=savedCount(p),color=['#82dcb3','#ffd37d','#83bde9','#c7a9ee','#ffa998'][w.category];
   return `<article class="story-card panel" style="--storycolor:${color}">
-   <div class="story-id"><span>STORY ${String(w.index+1).padStart(2,'0')} / ${String(WORLDS.length).padStart(2,'0')}</span><span>${n===20?'✓ COMPLETED':n?'● IN PROGRESS':'○ AVAILABLE'}</span></div>
+   <div class="story-id"><span>STORY ${String(w.index+1).padStart(2,'0')} / ${String(WORLDS.length).padStart(2,'0')}</span><span>${n===caseLimit(w)?'✓ COMPLETED':n?'● IN PROGRESS':'○ AVAILABLE'}</span></div>
    <div class="flex" style="align-items:center;gap:.65rem"><span class="story-symbol" aria-hidden="true">${storySymbol(w)}</span><div><div class="story-category">${esc(CATEGORIES[w.category].name)}</div><b>${esc(w.disease)}</b></div></div>
    <div class="eyebrow" style="color:var(--storycolor);letter-spacing:.05em">${esc(w.story)}</div>
    <p>${esc(w.intro)}</p>
-   <div class="story-progress"><span class="badge">${n}/20</span><div class="meter"><span style="width:${n*5}%;background:var(--storycolor)"></span></div></div>
-   <div class="story-footer"><span class="muted" style="font-size:.74rem">${n===20?'Case files complete':n?'Continue your fieldwork':'Start a fresh mission'}</span>
+   <div class="story-progress"><span class="badge">${n}/${caseLimit(w)}</span><div class="meter"><span style="width:${n/caseLimit(w)*100}%;background:var(--storycolor)"></span></div></div>
+   <div class="story-footer"><span class="muted" style="font-size:.74rem">${n===caseLimit(w)?'Case files complete':n?'Continue your fieldwork':'Start a fresh mission'}</span>
     <div class="flex"><button data-start-story="${w.index}" class="primary">${n?'Replay':'Play'} →</button>${p?`<button data-resume-story="${w.index}">Resume</button>`:''}</div></div>
   </article>`;
  }).join(''):`<div class="empty-stories"><b>No matching disease stories</b><p>Try a disease name like dengue, rabies, or cholera.</p><button id="clearStorySearch">Clear search</button></div>`;
@@ -1751,7 +1753,7 @@ renderStorySelection=function(){
 };
 function openHowToPlay(){
  openModal('help','🎮 Field guide · How to play',
- `<div class="story-brief"><b>You're the Disease Surveillance Officer.</b><p>Pick any disease story, investigate twenty patients, and decide whether the evidence meets its surveillance case definition.</p></div>
+ `<div class="story-brief"><b>You're the Disease Surveillance Officer.</b><p>Pick any disease story, investigate 10 patients (5 for Acute Flaccid Paralysis), and decide whether the evidence meets its surveillance case definition.</p></div>
  <div class="guide-steps">
   <div class="guide-step"><span>01 · EXPLORE</span><b>Find people and places</b><p>Use WASD, arrow keys, mobile D-pad, or tap a map location to walk there.</p></div>
   <div class="guide-step"><span>02 · INVESTIGATE</span><b>Choose your own leads</b><p>Press E or the on-screen A button to talk. Choose any patient, witness, building, or clue.</p></div>
@@ -1766,21 +1768,21 @@ setup=function(){
  _setupBeforePolish();
  const panel=document.querySelector('.setup');if(!panel)return;
  const brief=panel.querySelector('.story-brief');if(!brief)return;
- const dock=document.createElement('div');dock.className='setup-start-dock';dock.innerHTML=`<div><b>Ready for the field?</b><br><small>20 patient investigations</small></div><button type="button" class="primary" id="fastBegin">Start mission →</button>`;
+ const dock=document.createElement('div');dock.className='setup-start-dock';dock.innerHTML=`<div><b>Ready for the field?</b><br><small>${caseLimit(WORLDS[setupWorld])} patient investigations</small></div><button type="button" class="primary" id="fastBegin">Start mission →</button>`;
  brief.insertAdjacentElement('afterend',dock);click('fastBegin',()=>{$('begin')?.click()});
 };
 function fieldObjective(){
  if(!S)return ['No active field assignment','Choose a story to begin'];
  const completed=countDone(),w=world();
  if(S.hq)return ['City Hall · Meet the Mayor','Talk to the Mayor and City Health team, or leave for fieldwork'];
- if(S.ward)return ['Hospital · Choose any patient bed','Six occupied beds · all conversations are your choice'];
+ if(S.ward)return ['Hospital · Choose any patient bed','Investigate available ward patients in any order'];
  if(S.room!==null){
   const p=progress(S.room),c=current(),n=Object.keys(p.evidence).length;
   if(p.done)return [`Patient ${S.room+1} · Report filed`,'Return outside or review the completed classification'];
   if(n>=6)return [`Patient ${S.room+1} · Evidence complete`,'Open Notebook to submit your surveillance classification'];
   return [`Patient ${S.room+1}: ${c.name}`,`${n}/6 evidence items · interview and inspect in any order`];
  }
- return [`${w.disease} · Field district ${S.area+1}` ,`${completed}/20 reports filed · find patients, talk to residents, explore`];
+ return [`${w.disease} · Field district ${S.area+1}` ,`${completed}/${caseLimit(w)} reports filed · find patients, talk to residents, explore`];
 }
 function updateFieldDispatch(){
  const info=$('dispatchObjective'),meta=$('dispatchMeta');if(!info||!S||screen!=='game')return;
@@ -1791,13 +1793,13 @@ function openFieldGuide(){
  const [head,detail]=fieldObjective(),completed=countDone(),insidePatient=S.room!==null,p=insidePatient?progress(S.room):null;
  let info='';
  if(S.hq)info='Speak with the Mayor, receptionist, or health officers. Patient records belong outside City Hall. Use Exit Building when you are ready.';
- else if(S.ward)info='Choose any of the six occupied hospital beds. Tap a bed or use Choose person / place. No fixed order is required.';
+ else if(S.ward)info='Choose a hospital bed with an investigation marker. Tap a bed or use Choose person / place. No fixed order is required.';
  else if(insidePatient)info=p.done?'This report is filed. Exit the building to explore another case.':`Review patient symptoms, onset, exposure, witness accounts, contextual evidence, and the clinical record. ${Object.keys(p.evidence).length}/6 evidence items have been collected.`;
  else info='Use the district map to travel, City Hall to coordinate, or the Case Board to select a patient. Visit them in person before submitting a report.';
  openModal('guide','📡 Your field assignment',
  `<div class="mission-card"><div class="mission-status">ACTIVE STORY · ${esc(world().disease)}</div><h3>${esc(head)}</h3><p>${esc(detail)}</p></div>
  <p>${esc(info)}</p><div class="guide-steps"><div class="guide-step"><span>01</span><b>Explore freely</b><p>Talk to anyone. E/A only interacts with the selected nearby target.</p></div><div class="guide-step"><span>02</span><b>Gather evidence</b><p>Interview patients and witnesses, inspect relevant places and records.</p></div><div class="guide-step"><span>03</span><b>File your case</b><p>Read Notebook before opening the automatic timed decision.</p></div></div>
- <div class="evidence"><h3>Case progress</h3><p>${completed} of 20 patients investigated in this story. Your evidence and scores save locally when storage is available.</p></div>
+ <div class="evidence"><h3>Case progress</h3><p>${completed} of ${caseLimit(world())} patients investigated in this story. Your evidence and scores save locally when storage is available.</p></div>
  <div class="choices"><button id="guideBoard">🗂️ Open Case Board</button><button id="guideMap">🧭 Travel and district map</button><button id="guideNotes">📒 Investigation notebook</button><button id="guideControls">🎮 Controls and tips</button></div>`,
  `<button id="guideClose" class="primary">Return to field</button>`);
  click('guideBoard',openCaseBoard);click('guideMap',()=>showMap());click('guideNotes',()=>notebook());click('guideControls',openHowToPlay);click('guideClose',()=>closeModal());
@@ -1805,19 +1807,19 @@ function openFieldGuide(){
 function openCaseBoard(){
  if(screen!=='game')return;
  if(S?.active&&progress(S.active.index).result===null){toast('Complete the active timed classification first.');return}
- const rows=[0,1,2,3].map(area=>{
+ const rows=world().areas.map((_,area)=>{
   const buttons=world().cases.slice(area*5,area*5+5).map((c,j)=>{
    const i=area*5+j,p=progress(i),n=Object.keys(p.evidence||{}).length,status=p.done?'Filed':n?`${n}/6 clues`:'Unvisited';
    return `<button data-route-case="${i}" class="${p.done?'is-done':n?'in-progress':''}" title="Travel toward patient ${i+1}"><span class="case-num">${p.done?'✓':i+1}</span><span class="case-meta"><b>${esc(c.name)}</b><small>${esc(status)} · Patient ${String(i+1).padStart(2,'0')}</small></span></button>`;
   }).join('');return `<div class="section"><div class="flex between"><h3>District ${String.fromCharCode(65+area)} · ${esc(world().areas[area])}</h3><span class="badge">${doneArea(area)}/5 FILED</span></div><div class="case-board">${buttons}</div></div>`;
  }).join('');
  openModal('roster','🗂️ Patient Case Board',
- `<p>Choose any patient to set a destination. You can investigate in any order; visiting their location is still part of gameplay. <b>${countDone()}/20 reports filed.</b></p>${rows}`,
+ `<p>Choose any patient to set a destination. You can investigate in any order; visiting their location is still part of gameplay. <b>${countDone()}/${caseLimit(world())} reports filed.</b></p>${rows}`,
  `<button id="boardBack" class="primary">Back to field</button>`);
  bindAll('[data-route-case]',el=>navigateToPatient(+el.dataset.routeCase));click('boardBack',()=>closeModal());
 }
 function navigateToPatient(i){
- if(screen!=='game'||i<0||i>=20)return;
+ if(screen!=='game'||i<0||i>=caseLimit(world()))return;
  if(S?.active&&progress(S.active.index).result===null)return toast('Finish the active classification first.');
  closeModal(true);if(typeof clearSelection==='function')clearSelection();keys.clear();
  S.hq=false;S.ward=false;S.fromWard=false;S.room=null;S.facility=null;S.area=Math.floor(i/5);S.x=480;S.y=273;S.dir='down';
@@ -1845,7 +1847,7 @@ fieldPanel=function(){
  if(modal!=='field'||!$('dialogBody'))return;
  const list=$('dialogBody').querySelector('.choices');if(!list)return;
  const guide=document.createElement('button');guide.textContent='📡 Current mission guide';guide.type='button';guide.addEventListener('click',openFieldGuide);
- const roster=document.createElement('button');roster.textContent='🗂️ View all 20 patient cases';roster.type='button';roster.addEventListener('click',openCaseBoard);
+ const roster=document.createElement('button');roster.textContent='🗂️ View all '+caseLimit(world())+' patient cases';roster.type='button';roster.addEventListener('click',openCaseBoard);
  list.prepend(roster);list.prepend(guide);
 };
 function exportGameSave(){
@@ -1861,13 +1863,13 @@ async function importGameSave(ev){
   if(file.size>5000000)throw Error('Backup file is too large.');
   const raw=JSON.parse(await file.text());if(raw?.format!=='outbreak-adventure-save'||raw.version!==1||!raw.stories||typeof raw.stories!=='object')throw Error('This is not a recognized game backup.');
   let valid={};for(const [key,v] of Object.entries(raw.stories)){
-   const n=Number(key);if(!Number.isInteger(n)||n<0||n>=WORLDS.length||v?.version!==7||v.world!==n||!Array.isArray(v.cases)||v.cases.length!==20||!Array.isArray(v.teams))continue;
+   const n=Number(key);if(!Number.isInteger(n)||n<0||n>=WORLDS.length||v?.version!==7||v.world!==n||!Array.isArray(v.cases)||(v.cases.length!==caseLimit(WORLDS[n])&&v.cases.length!==20)||!Array.isArray(v.teams))continue;
    if(v.cases.some(p=>!p||typeof p.evidence!=='object'||!p.evidence))continue;
    valid[n]=v;
   }
   const count=Object.keys(valid).length;if(!count)throw Error('No compatible disease-story saves were found.');
   if(!confirm(`Import ${count} story save(s)? This will replace the current saved progress on this device.`))return;
-  storySaves=valid;S=valid[Object.keys(valid)[0]]||null;writeStore(KEY,storySaves);writeStore(KEY+'-last',S?.world??null);home();toast(`${count} story save(s) restored.`);
+  storySaves=valid;S=valid[Object.keys(valid)[0]]||null;normalizePatientSaves();writeStore(KEY,storySaves);writeStore(KEY+'-last',S?.world??null);home();toast(`${count} story save(s) restored.`);
  }catch(e){alert('Could not import save: '+e.message)}
 }
 window.addEventListener('keydown',e=>{
@@ -1966,7 +1968,7 @@ function netDisconnect(){
  N.players.clear();N.messages=[];N.lastCases=[];N.rev=-1;N.lastPresence='';N.retries=0;
 }
 function netApplyCases(cases){
- if(!S?.online||!Array.isArray(cases)||cases.length!==20)return;
+ if(!S?.online||!Array.isArray(cases)||cases.length!==caseLimit(world()))return;
  const old=S.cases;
  S.cases=cases.map((c,i)=>{
    const prev=old[i];if(!prev)return c;
@@ -2045,7 +2047,7 @@ function netUpdateCase(i){
 }
 const saveOffline=save;
 save=function(){
- if(S?.online){for(let i=0;i<20;i++)netUpdateCase(i);return;}
+ if(S?.online){for(let i=0;i<S.cases.length;i++)netUpdateCase(i);return;}
  saveOffline();
 };
 const prevOpenQuestionNet=openQuestion;
@@ -2088,7 +2090,7 @@ function netRefreshPanel(){
  if(modal!=='netRoom')return;
  const roster=$('netRoster');
  if(roster)roster.innerHTML=[...N.players.values()].filter(p=>p.online).map(p=>`<div class="net-player"><span class="net-led"></span><b>${esc(p.name)}${p.id===N.id?' (you)':''}</b><small>${esc(N.teams[p.team]?.name||'Crew')}${p.host?' · Host':''}</small></div>`).join('');
- const scores=$('netScores');if(scores)scores.innerHTML=N.teams.map((t,i)=>`<div class="scoreline"><span>${esc(t.name)}${i===N.team?' · your team':''}</span><strong>${t.done||0}/20 · ${t.score||0} pts</strong></div>`).join('');
+ const scores=$('netScores');if(scores)scores.innerHTML=N.teams.map((t,i)=>`<div class="scoreline"><span>${esc(t.name)}${i===N.team?' · your team':''}</span><strong>${t.done||0}/${caseLimit(WORLDS[S.world])} · ${t.score||0} pts</strong></div>`).join('');
  const chat=$('netMessages');if(chat){const nearBottom=chat.scrollTop+chat.clientHeight>=chat.scrollHeight-80;
   chat.innerHTML=N.messages.slice(-30).map(m=>`<div class="net-message ${m.from===N.id?'mine':''}"><b>${esc(m.name)}</b><span>${esc(m.text)}</span></div>`).join('')||'<p class="muted">Nobody has chatted yet. Say hello to your team!</p>';
   if(nearBottom)chat.scrollTop=chat.scrollHeight;}
@@ -2341,7 +2343,7 @@ npcOptions=function(n){
 const HOSPITAL_ZONE_DATA={
  lobby:{title:'HOSPITAL RECEPTION',subtitle:'Registration  |  Triage  |  Patient information'},
  er:{title:'EMERGENCY SURVEILLANCE WARD',subtitle:'Six investigated patient beds - choose any one'},
- observation:{title:'OBSERVATION & RECOVERY WING',subtitle:'Six occupied beds - care and comfort'},
+ observation:{title:'OBSERVATION & RECOVERY WING',subtitle:'Occupied observation beds - care and comfort'},
  lab:{title:'SPECIMEN RECEPTION LAB',subtitle:'Laboratory information and specimen handling'}
 };
 function hospitalRoomBase(g,zone){
@@ -2503,7 +2505,7 @@ function openAmbulanceServices(){
 function inspectObservationPatient(index){
  const p=OBS_PATIENTS[index];
  openModal('observation',`${p.name} | Observation Bed ${index+1}`,
-  `<div class="eyebrow">GENERAL HOSPITAL / OBSERVATION</div><p><b>Age:</b> ${p.age} years</p><p>${esc(p.detail)}</p><div class="evidence"><h3>Ward note</h3><p>These observation patients add realism to the hospital. They are not included in the 20 case-classification investigations. Interview the six surveillance patients in the Emergency Ward to complete the case records.</p></div>`,
+  `<div class="eyebrow">GENERAL HOSPITAL / OBSERVATION</div><p><b>Age:</b> ${p.age} years</p><p>${esc(p.detail)}</p><div class="evidence"><h3>Ward note</h3><p>These observation patients add realism to the hospital. They are not included in the ${caseLimit(world())} case-classification investigations. Interview the marked surveillance patients in the Patient Wards to complete the case records.</p></div>`,
   `<button id="obsReturn" class="primary">Return to observation ward</button>`);click('obsReturn',()=>closeModal());
 }
 const _cityOldActivate=activateTarget;
@@ -2525,7 +2527,7 @@ fieldObjective=function(){
  if(S?.ward){
   const z=S.hospitalZone||'er';
   if(z==='lobby')return ['Hospital Reception | Choose a department','Emergency Ward - Observation - Laboratory - City Exit'];
-  if(z==='observation')return ['Observation Wing | Talk with patients','These ambient patients are not part of the 20 surveillance case classifications'];
+  if(z==='observation')return ['Observation Wing | Talk with patients','These ambient patients are not part of the ${caseLimit(world())} surveillance case classifications'];
   if(z==='lab')return ['Specimen Laboratory | Review the workflow','Check specimen documentation and speak with laboratory staff'];
   return ['Emergency Ward | Investigate six cases','Six selectable surveillance beds - clinical evidence before classification'];
  }
@@ -3198,7 +3200,7 @@ draw=function(t){
  if(n&&!modal){g.strokeStyle='#ffe1a1';g.lineWidth=3;g.beginPath();g.arc(n.x,n.y-7,30,0,Math.PI*2);g.stroke(); label='E / A: '+n.label+'  ·  Tab to choose another';}
  else if(S.facility) label='Talk to staff, inspect the room, or exit at the bottom.';
  else if(S.hq) label='Talk to the Mayor or staff. Exit is at the bottom.';
- else if(S.ward) label=(S.hospitalZone==='lobby'?'Choose a department or staff member, or exit the hospital.':S.hospitalZone==='er'?'Choose any of the six patient beds or return to Reception.':'Talk to staff, inspect stations, or return to Reception.');
+ else if(S.ward) label=(S.hospitalZone==='lobby'?'Choose a department or staff member, or exit the hospital.':S.hospitalZone==='er'?'Choose any active investigation bed or return to Reception.':'Talk to staff, inspect stations, or return to Reception.');
  else if(S.room!==null) label='Choose patient, witness, records or environment in any order.';
  else label='Talk to walking people, explore houses, or inspect environmental clues.';
  if($('prompt')) $('prompt').textContent=label;
@@ -3542,7 +3544,7 @@ npcOptions=function(n){
    {id:'validate',ask:'How do you verify a case report?',reply:'We check identifiers, onset and reporting dates, specimen links, and whether the applicable classification has adequate evidence.',record:true}],
   'records-clerk':[
    {id:'files',ask:'How do you avoid mixing up patient records?',reply:'We verify names, patient identifiers and specimen labels before linking evidence to a specific investigation.',record:true},
-   {id:'directions',ask:'Where are the six surveillance patients?',reply:'The Emergency Surveillance Ward is reached from the Reception lobby. Choose the bed you want to investigate.'}]
+   {id:'directions',ask:'Where can I find the surveillance patients?',reply:'The Emergency Surveillance Ward is reached from the Reception lobby. Choose the bed you want to investigate.'}]
  };
  return all[n.id]||_expPriorNpcOptions(n);
 };
@@ -3619,7 +3621,7 @@ function hospitalStationInfo(id){
   'triage-vitals':['Assessment desk','Triage staff assess vital signs and warning symptoms first; the available evidence for each case is still gathered in its own patient investigation.'],
   'nursing-handover':['Shift handover','The nurse-to-nurse handover covers bed assignments, symptom histories, pending tests, and significant changes. It is not a replacement for reading the individual clinical records.'],
   'nursing-supplies':['Supply trolley','Routine supplies include gloves, masks, specimen labels, and basic ward materials. No medicines or medical decisions are automatically assigned by this educational interaction.'],
-  'records-register':['Patient bed register',`The six designated investigation beds are: ${beds.join('; ')}. Select any bed to interview that patient and gather evidence.`],
+  'records-register':['Patient bed register',`The designated investigation beds are: ${beds.join('; ')}. Select any bed to interview that patient and gather evidence.`],
   'records-verification':['Report verification','Verify the patient identifier, date of onset, symptom history, laboratory identifiers, and reporting completeness before filing a surveillance case.'],
   'hospital-lab-intake':['Specimen intake',lab.specimens+' Staff verify identity, labeling, packaging, and timing before accepting a specimen.'],
   'hospital-lab-tests':[lab.title,lab.tests.join(' ')],
@@ -3719,7 +3721,7 @@ updateHUD=function(){
  if($('areaTitle'))$('areaTitle').textContent=info.title;
  const panel=$('casePanel');
  if(panel){
-  panel.innerHTML=`<div class="eyebrow">${esc(world().disease)} / COMMUNITY FIELDWORK</div><h3>${esc(info.title)}</h3><p class="muted">Speak with staff and inspect the ${info.stations.length} marked stations. All conversations and observations are your choice. Your 20 patient case files remain unchanged.</p><button id="facilityGuideNotes" class="full">Open investigation notebook</button>`;
+  panel.innerHTML=`<div class="eyebrow">${esc(world().disease)} / COMMUNITY FIELDWORK</div><h3>${esc(info.title)}</h3><p class="muted">Speak with staff and inspect the ${info.stations.length} marked stations. All conversations and observations are your choice. Your ${caseLimit(world())} patient case files remain available.</p><button id="facilityGuideNotes" class="full">Open investigation notebook</button>`;
   click('facilityGuideNotes',()=>notebook());
  }
  updateFieldDispatch();
@@ -3836,7 +3838,7 @@ fieldObjective=function(){
   };
 
   HOSPITAL_ZONE_DATA.er.title='PATIENT WARDS';
-  HOSPITAL_ZONE_DATA.er.subtitle='Six surveillance beds / interview patients / review bedside evidence';
+  HOSPITAL_ZONE_DATA.er.subtitle='Patient investigations / interviews / bedside evidence';
   const _priorLobbyRefresh=hospitalLobby;
   hospitalLobby=function(g,t){
     hospitalRoomBase(g,'lobby');
@@ -3849,7 +3851,7 @@ fieldObjective=function(){
   };
   const _priorFieldObjective13=fieldObjective;
   fieldObjective=function(){
-    if(S?.ward&&(!S.hospitalZone||S.hospitalZone==='er')) return ['Patient Wards | Six surveillance beds','Interview the correct patient inside the hospital before classifying'];
+    if(S?.ward&&(!S.hospitalZone||S.hospitalZone==='er')) return [`Patient Wards | ${caseLimit(world())} unique cases`,'Interview the correct patient inside the hospital before classifying'];
     if(S?.ward&&S.hospitalZone==='lobby') return ['Hospital Reception | Wards and departments','Patient Wards • Observation • Laboratory • Triage • Nursing • Records'];
     return _priorFieldObjective13();
   };
@@ -3881,11 +3883,11 @@ fieldObjective=function(){
   targets=function(){
     let a=_priorTargets13();
     if(!S||inside()) return a;
-    return a.filter(t=>!(t.kind==='door'&&HOSPITAL_BED_CASES.includes(t.i)));
+    return a.filter(t=>!(t.kind==='door'&&t.i===2));
   };
   const _priorActivate13=activateTarget;
   activateTarget=function(t){
-    if(t?.kind==='door'&&HOSPITAL_BED_CASES.includes(t.i)) return enterCampus();
+    if(t?.kind==='door'&&t.i===2) return enterCampus();
     return _priorActivate13(t);
   };
 })();
@@ -4305,6 +4307,96 @@ fieldObjective=function(){
       ambulance:typeof window.__ambulanceRoadOnlyAudit==='function'?window.__ambulanceRoadOnlyAudit(150).ok:null};
   };
 })();
+
+
+/* 2026 CASE-LOAD LIMITS (AFP 5; all other stories 10). */
+function normalizePatientSaves(){
+ let changed=false,needsBackup=false;
+ for(const [key,v] of Object.entries(storySaves)){
+  const idx=Number(v?.world??key),w=WORLDS[idx];
+  if(!w||v?.version!==7||!Array.isArray(v.cases))continue;
+  const limit=caseLimit(w),maxArea=Math.ceil(limit/5)-1;
+  if(v.cases.length>limit){needsBackup=true;changed=true;}
+ }
+ if(needsBackup){
+  const raw=getStore(KEY);
+  if(raw&&!getStore(KEY+'-original-20-backup')){
+   try{localStorage.setItem(KEY+'-original-20-backup',raw);}catch(_){}
+  }
+ }
+ for(const [key,v] of Object.entries(storySaves)){
+  const idx=Number(v?.world??key),w=WORLDS[idx];
+  if(!w||v?.version!==7||!Array.isArray(v.cases))continue;
+  const limit=caseLimit(w),maxArea=Math.ceil(limit/5)-1;
+  if(v.cases.length!==limit){
+   v.cases=v.cases.slice(0,limit);
+   while(v.cases.length<limit)v.cases.push({evidence:{},reviewed:false,done:false,result:null,choice:null,extra:[]});
+   changed=true;
+  }
+  if(v.active&&(!Number.isInteger(v.active.index)||v.active.index>=limit)){v.active=null;changed=true;}
+  if(Number.isInteger(v.room)&&v.room>=limit){v.room=null;v.fromWard=false;changed=true;}
+  if(v.area>maxArea||v.area<0){v.area=0;v.room=null;v.ward=false;v.hq=false;v.facility=null;v.x=480;v.y=273;changed=true;}
+ }
+ if(S&&storySaves[S.world])S=storySaves[S.world];
+ if(changed)writeStore(KEY,storySaves);
+}
+function configurePatientBeds(){
+ const w=S?WORLDS[S.world]:WORLDS[setupWorld];
+ if(!w)return;
+ const afp=caseLimit(w)===5;
+ HOSPITAL_BED_CASES.splice(0,HOSPITAL_BED_CASES.length,...(afp?[2,0,1,3,4,0]:[2,5,6,7,8,9]));
+ HOSPITAL_ZONE_DATA.er.subtitle=afp?'Five case patients plus one observation bed':'Six patient beds with unique surveillance case files';
+}
+const _limitedBeforeGame=game;
+game=function(){configurePatientBeds();_limitedBeforeGame();};
+const _limitedBeforeWard=hospitalWard;
+hospitalWard=function(g,t){
+ _limitedBeforeWard(g,t);
+ if(S?.ward&&(S.hospitalZone==='er'||!S.hospitalZone)&&caseLimit(world())===5){
+  const p=HOSPITAL_BED_COORDS[5];
+  rect(g,p.x-18,p.y-102,36,27,'#dbe5e4');
+  tag(g,'OBSERVATION ONLY',p.x,p.y+57,'#244c54');
+ }
+};
+const _limitedBeforeTargets=targets;
+targets=function(){
+ const list=_limitedBeforeTargets();
+ if(!S)return list;
+ const limit=caseLimit(world()),maxArea=Math.ceil(limit/5);
+ return list.filter(t=>{
+  if(t.kind==='gate'&&(t.i<0||t.i>=maxArea))return false;
+  if(t.kind==='door'&&(t.i<0||t.i>=limit))return false;
+  if(t.kind==='bed'&&limit===5&&/bed\s+6\b/i.test(t.label||''))return false;
+  return true;
+ });
+};
+
+// Nearby-player indicator is informational only; it does not change movement or scoring.
+const _limitedBeforeNetPresence=netPresence;
+// The multiplayer status chip remains available even when peers are in different buildings.
+const _limitedPreviousDraw=draw;
+let _nearbyUpdateAt=0;
+draw=function(t){
+ _limitedPreviousDraw(t);
+ if(!N?.joined||!S?.online||screen!=='game'||t-_nearbyUpdateAt<400)return;
+ _nearbyUpdateAt=t;
+ const nearby=[...N.players.values()].filter(p=>onlinePeerVisible(p)).length;
+ const online=[...N.players.values()].filter(p=>p.online).length;
+ const chip=$('liveRoomBtn');
+ if(chip){chip.textContent=`● LIVE ${N.code} · ${online} online · ${nearby} nearby`;chip.title='Open multiplayer room to see investigators and team chat';}
+};
+const _limitedBeforeNavigator=navigateToPatient;
+navigateToPatient=function(i){
+ if(!Number.isInteger(i)||i<0||i>=caseLimit(world()))return;
+ if(i===2){
+  if(S?.active&&progress(S.active.index).result===null)return toast('Finish the active classification first.');
+  closeModal(true);S.area=0;S.room=null;S.hq=false;S.facility=null;
+  enterCampus();changeHospitalZone('er');
+  toast('Patient 3 is in a hospital ward. Choose the marked bed and press E/A.');return;
+ }
+ return _limitedBeforeNavigator(i);
+};
+normalizePatientSaves();
 
 applyPrefs();if(S?.active)resume();else home();requestAnimationFrame(loop);
 </script></body></html>

@@ -18,6 +18,9 @@ MAX_PLAYERS = 20
 KEYS = ('symptoms', 'onset', 'exposure', 'records', 'witness', 'environment')
 ROOMS = {}
 
+def patient_limit(story):
+    return 5 if ANSWERS[story].get('name') == 'Acute Flaccid Paralysis' else 10
+
 
 def blank_case():
     return {'evidence': {}, 'reviewed': False, 'done': False, 'result': None,
@@ -90,7 +93,7 @@ async def sync_room(room):
             idx = person['team']
             payload = {'type': 'state', 'revision': room['revision'], 'teams': room['teams'],
                        'cases': room['team_cases'][idx], 'players': members,
-                       'timers': room['timers'][idx], 'mode': room['mode'],
+                       'timers': room['timers'][idx], 'mode': room['mode'], 'patientLimit': room['patientLimit'],
                        'team': idx, 'host': bool(person['host'])}
             await send(person['ws'], payload)
 
@@ -129,7 +132,7 @@ async def join_room(room, ws, name, character, requested_team=None, token=None):
     await send(ws, {'type': 'joined', 'room': room['code'], 'id': p['id'], 'token': p['token'],
                     'host': bool(p['host']), 'story': room['story'], 'mode': room['mode'],
                     'team': p['team'], 'timer': room['timer'], 'teams': room['teams'],
-                    'cases': room['team_cases'][p['team']], 'players': all_public_players(room),
+                    'cases': room['team_cases'][p['team']], 'patientLimit': room['patientLimit'], 'players': all_public_players(room),
                     'history': room['messages'], 'revision': room['revision']})
     await sync_room(room)
     return p
@@ -183,9 +186,9 @@ async def ws_handler(request):
                         duration = 10
                     room = {'code': code, 'story': story, 'mode': mode, 'timer': duration,
                             'teams': [{'name': n, 'score': 0, 'done': 0} for n in names],
-                            'team_cases': [[blank_case() for _ in range(20)] for _ in names],
+                            'team_cases': [[blank_case() for _ in range(patient_limit(story))] for _ in names],
                             'players': {}, 'messages': [], 'timers': [{} for _ in names],
-                            'revision': 0, 'last_seen': time.monotonic()}
+                            'revision': 0, 'last_seen': time.monotonic(), 'patientLimit': patient_limit(story)}
                     ROOMS[code] = room
                     p = await join_room(room, ws, data.get('name'), data.get('character'))
                 else:
@@ -218,7 +221,7 @@ async def ws_handler(request):
                 if not (0 <= x <= 1920 and 0 <= y <= 1080 and 0 <= area <= 3):
                     continue
                 p.update({'x': x, 'y': y, 'area': area,
-                          'room': data.get('room') if isinstance(data.get('room'), int) and 0 <= data['room'] < 20 else None,
+                          'room': data.get('room') if isinstance(data.get('room'), int) and 0 <= data['room'] < room['patientLimit'] else None,
                           'hq': bool(data.get('hq')), 'ward': bool(data.get('ward')),
                           'hospitalZone': data.get('hospitalZone') if data.get('hospitalZone') in ('lobby','er','observation','lab','triage','nurses','records') else None,
                           'facility': data.get('facility') if data.get('facility') in ('pharmacy','lab','warehouse','clinic','shelter','library','school','market') else None,
@@ -238,7 +241,7 @@ async def ws_handler(request):
                     idx = int(data.get('index'))
                 except (TypeError, ValueError):
                     continue
-                if not 0 <= idx < 20 or room['team_cases'][team_idx][idx]['done']:
+                if not 0 <= idx < room['patientLimit'] or room['team_cases'][team_idx][idx]['done']:
                     continue
                 timers = room['timers'][team_idx]
                 k = str(idx)
@@ -252,7 +255,7 @@ async def ws_handler(request):
                     idx = int(data.get('index'))
                 except (ValueError, TypeError):
                     continue
-                if not 0 <= idx < 20:
+                if not 0 <= idx < room['patientLimit']:
                     continue
                 incoming = data.get('case')
                 if not isinstance(incoming, dict):
