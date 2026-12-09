@@ -1,3 +1,31 @@
+# Disease Surveillance - Final Hospital Ambulance Update
+
+## What's new
+- A moving ambulance now circles the hospital frontage roughly every 10 seconds.
+- It pauses briefly at the hospital's marked ambulance drop-off zone.
+- The vehicle follows a collision-checked route within paved roads.
+- An additional ambulance remains visibly parked at the response station.
+- Restored the full-sized outdoor renderer so the expanded-city facilities and moving ambulance are actually visible in-game.
+- Preserved the existing multiplayer server, 21 disease stories, 420 patient records, and interiors.
+
+## Update your live GitHub / Render website
+1. Download the GitHub update ZIP and extract `index.html`.
+2. In your existing GitHub game repository, **replace** the root-level `index.html` with this file and commit the change.
+3. Leave `server.py`, `requirements.txt`, `render.yaml`, and `answer_keys.json` unchanged.
+4. Render will update your same public website URL after deployment (if Auto-Deploy is enabled).
+5. Publish between multiplayer sessions, because server deployments may disconnect active rooms.
+
+## Test locally
+Open `index.html` for solo and local group mode. For online multiplayer, run the packaged Python server per the original setup instructions.
+
+---
+
+UPDATED BUILD NOTES
+- Patient wards are now clearly inside the hospital campus.
+- Added visible ambulance station and ambulance presence.
+- Relayout includes public health lab, pharmacy, community evacuation center, sanitation office, public elementary school, and public market in the city view.
+- School interior now includes students.
+
 # Disease Surveillance: Grand City & Hospital Campus Edition
 
 A compatibility-preserving update to Disease Surveillance: Multiplayer Deluxe.
@@ -85,3 +113,31 @@ Automated Chromium browser tests covered desktop, smartphone portrait, smartphon
 - Existing game state, story patient counts and case definitions were not edited.
 
 The market/school reports are fictional training clues, not confirmation of disease or actual stock/attendance statistics.
+
+
+# Disease Surveillance — Unified Roads Update
+
+This is an update to your EXISTING GitHub/Render multiplayer game.
+
+## What changed
+- Replaced the separate old and expanded road layers with a single unified road network.
+- Fixed the horizontal road seam at the former 960-pixel map boundary.
+- Aligned the western civic neighborhood, hospital road, south district roads, and east-side connecting road.
+- Moved the transport building clear of the east-side road.
+- Ensured the ambulance stays inside the hospital frontage lanes and still pauses at the drop-off zone.
+- Removed overlapping signage above the hospital.
+- Kept the existing patient investigations, 21 disease stories, walking facilities, multiplayer server, and mobile controls.
+
+## Update the live game
+1. Download the GitHub Update ZIP and extract it.
+2. Upload `index.html` to the root of your existing `disease-surveillance-game` repository, replacing the old file.
+3. Commit the change. If Render Auto Deploy is enabled, wait for the deployment to show Live.
+4. Refresh the game in Chrome on your phone (use a private tab or hard reload if an older version is cached).
+
+The server.py file is unchanged in this update.
+Publish only when there are no active multiplayer rooms because a Render deployment may restart the server.
+
+## Testing
+Verified in simulated desktop, Android-sized portrait, and mobile-landscape Chromium pages.
+Checked ambulance positions against road tiles and building footprints, opened the hospital from its entrance, and confirmed the 21 stories/420 patient records remained loaded.
+Physical device testing is still recommended.

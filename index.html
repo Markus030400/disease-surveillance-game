@@ -410,8 +410,7 @@ function marker(g,x,y,label,kind,t){let bob=prefs.effects==='reduced'?0:Math.sin
 function bed(g,x,y,color){rect(g,x-61,y-67,122,105,'#53697a');rect(g,x-57,y-63,114,96,'#c6d5d1');rect(g,x-51,y-58,102,24,'#f2f2e4');rect(g,x-48,y-32,96,59,color);rect(g,x-45,y-31,90,5,'#f2e2c4');rect(g,x-56,y+37,7,9,'#54636a');rect(g,x+49,y+37,7,9,'#54636a');rect(g,x-9,y-54,18,17,'#b37a56');rect(g,x-10,y-57,20,6,'#453033');rect(g,x-12,y-36,24,12,'#b37a56')}
 function plant(g,x,y){rect(g,x-10,y-6,20,14,'#b87554');rect(g,x-3,y-30,6,25,'#407653');rect(g,x-15,y-24,16,8,'#5ba275');rect(g,x+2,y-20,13,8,'#5ba275')}
 function water(g,x,y,w,h,t){rect(g,x,y,w,h,'#527f93');rect(g,x+3,y+3,w-6,h-6,'#729bae');for(let k=0;k<4;k++){let shift=prefs.effects==='reduced'?0:(t/60+k*9)%24;rect(g,x+7+shift,y+10+k*9,Math.min(35,w-31),2,'#a8cbd3')}}
-function outdoor(g,t){let w=world(),a=S.area,wet=w.disease==='Leptospirosis',mosq=['Dengue','Chikungunya'].includes(w.disease);rect(g,0,0,960,540,wet?'#6b8581':'#7ab496');for(let x=0;x<960;x+=48)for(let y=0;y<540;y+=48){rect(g,x,y,47,47,wet?((x+y)%72?'#6c8982':'#66817f'):((x+y)%72?'#7bb89a':'#71ad8f'))}rect(g,0,226,960,88,wet?'#9c9c88':'#cdbd9d');rect(g,0,267,960,6,wet?'#a8b1a0':'#eee0c0');for(let b of BUILDINGS){let d=door(b);rect(g,d.x-24,b.side==='top'?d.y-10:314,48,b.side==='top'?226-d.y+10:d.y-314+9,'#d6c6a6')}
- for(let i=0;i<BUILDINGS.length;i++){
+function outdoor(g,t){let w=world(),a=S.area,wet=w.disease==='Leptospirosis',mosq=['Dengue','Chikungunya'].includes(w.disease); for(let i=0;i<BUILDINGS.length;i++){
   let b=BUILDINGS[i],d=door(b);
   if(a===0&&i===0){
    drawBuilding(g,b.x,b.y,b.w,b.h,'CITY HALL','#ccac77',false);
@@ -3730,6 +3729,460 @@ fieldObjective=function(){
  if(S?.facility){const f=currentFacility();return [`${f.title} | Explore at your own pace`,'Talk to staff • inspect marked stations • exit at the bottom'];}
  return _expPriorFacilityObjective();
 };
+
+
+
+/* FIELD OPERATIONS 13: hospital-centric city refresh with visible community services. */
+(function(){
+  const compactLayout={
+    campus:{x:935,y:34,w:490,h:186,doorX:1180,doorY:242,color:'#4e7f9b',title:'GRAND GENERAL HOSPITAL',short:'General Hospital',info:'The hospital campus now contains the patient wards inside the building, along with reception, triage, nursing, records, laboratory, and observation spaces.'},
+    depot:{x:1545,y:48,w:242,h:154,doorX:1666,doorY:218,color:'#b35b58',title:'AMBULANCE STATION',short:'Ambulance'},
+    lab:{x:948,y:381,w:250,h:122,doorX:1073,doorY:369,color:'#627f90',title:'PUBLIC HEALTH LAB',short:'Public Health Lab'},
+    pharmacy:{x:1232,y:381,w:190,h:122,doorX:1327,doorY:369,color:'#67a486',title:'COMMUNITY PHARMACY',short:'Pharmacy'},
+    school:{x:1460,y:381,w:268,h:122,doorX:1594,doorY:369,color:'#b38a56',title:'PUBLIC ELEMENTARY SCHOOL',short:'School'},
+    library:{x:336,y:648,w:264,h:150,doorX:468,doorY:633,color:'#8c7bbb',title:'COMMUNITY LEARNING CENTER',short:'Learning Center'},
+    clinic:{x:638,y:648,w:274,h:150,doorX:775,doorY:633,color:'#5ea08a',title:'SOUTH CITY HEALTH CENTER',short:'Health Center'},
+    shelter:{x:948,y:648,w:284,h:150,doorX:1090,doorY:633,color:'#8093a4',title:'COMMUNITY EVACUATION CENTER',short:'Evacuation Center'},
+    warehouse:{x:1268,y:648,w:252,h:150,doorX:1394,doorY:633,color:'#7f9c92',title:'SANITATION OFFICE',short:'Sanitation Office'},
+    market:{x:1550,y:648,w:250,h:150,doorX:1675,doorY:633,color:'#b67b53',title:'PUBLIC MARKET',short:'Public Market'},
+    transport:{x:1563,y:866,w:288,h:146,doorX:1707,doorY:850,color:'#8cab98',title:'CENTRAL TRANSPORT TERMINAL',short:'Transport Hub'},
+    plaza:{x:54,y:862,w:286,h:152,doorX:195,doorY:850,color:'#518962',title:'RIVERSIDE COMMUNITY PARK',short:'Riverside Park'},
+    garden:{x:1215,y:862,w:286,h:152,doorX:1358,doorY:850,color:'#6b9c66',title:'COMMUNITY GARDENS',short:'Gardens'}
+  };
+  Object.entries(compactLayout).forEach(([id,data])=>{ if(CITY_POI_BY_ID_V2[id]) Object.assign(CITY_POI_BY_ID_V2[id],data); });
+  const path=[
+    {x:1030,y:304},{x:1715,y:304},{x:1715,y:545},{x:1715,y:590},{x:1715,y:840},
+    {x:1462,y:840},{x:1462,y:590},{x:1030,y:590},{x:760,y:590},{x:760,y:840},
+    {x:470,y:840},{x:470,y:590},{x:1030,y:590},{x:1030,y:304}
+  ];
+  CITY_AMBULANCE_PATH_V2.length=0; path.forEach(p=>CITY_AMBULANCE_PATH_V2.push(p));
+
+  function drawServiceRoads(g){
+    rect(g,0,0,BIG_CITY.width,BIG_CITY.height,world().disease==='Leptospirosis'?'#6b8983':'#79b69a');
+    for(let y=0;y<BIG_CITY.height;y+=64)for(let x=0;x<BIG_CITY.width;x+=64)rect(g,x+3,y+3,57,56,world().disease==='Leptospirosis'?(((x+y)/64)%2?'#71928a':'#6c8880'):(((x+y)/64)%2?'#84bd9f':'#76b191'));
+    rect(g,955,246,835,112,'#b8ad99'); rect(g,970,298,805,4,'#efe2bf');
+    rect(g,902,518,926,72,'#beb3a0'); rect(g,914,552,902,4,'#efe2bf');
+    rect(g,262,632,1566,84,'#b8ad99'); rect(g,274,672,1540,4,'#efe2bf');
+    rect(g,1382,246,118,770,'#bbb09f'); rect(g,1438,258,4,744,'#efe2bf');
+    rect(g,1738,246,92,770,'#b9ae9a'); rect(g,1778,260,4,742,'#efe2bf');
+    rect(g,458,520,116,516,'#c0b6a2'); rect(g,514,534,4,490,'#efe2bf');
+    rect(g,950,520,116,516,'#c0b6a2'); rect(g,1006,534,4,490,'#efe2bf');
+    for(let k=0;k<8;k++) rect(g,1320+k*14,358,9,30,'#f4edd4');
+    for(let k=0;k<8;k++) rect(g,1561+k*13,358,9,30,'#f4edd4');
+    for(let k=0;k<10;k++) rect(g,1042+k*13,590,8,24,'#f4edd4');
+    for(let k=0;k<10;k++) rect(g,1595+k*13,590,8,24,'#f4edd4');
+    for(let k=0;k<7;k++) rect(g,707+k*12,632,8,26,'#f4edd4');
+    for(let x=985;x<1770;x+=94) rect(g,x,300,38,3,'#ebdfc3');
+    for(let x=928;x<1790;x+=92) rect(g,x,554,36,3,'#ebdfc3');
+    for(let x=324;x<1790;x+=92) rect(g,x,676,36,3,'#ebdfc3');
+    rect(g,958,18,364,24,'#234d55'); textCanvas(g,'HOSPITAL CAMPUS',1140,35,'#fff6de',15);
+    rect(g,530,18,335,24,'#234d55'); textCanvas(g,'CITY EXPANSION',698,35,'#fff6de',15);
+    rect(g,1140,604,304,24,'#234d55'); textCanvas(g,'CIVIC EXTENSION',1292,621,'#fff6de',15);
+    rect(g,1545,604,242,24,'#234d55'); textCanvas(g,'MARKET DISTRICT',1666,621,'#fff6de',15);
+  }
+  function drawHospitalAnnexOverlay(g,t){
+    const b=BUILDINGS[2];
+    rect(g,b.x-52,8,b.w+112,206,world().disease==='Leptospirosis'?'#6b8983':'#79b69a');
+    for(let i=0;i<4;i++) tree(g,b.x-22+i*73,121+(i%2)*10);
+    drawBuilding(g,b.x,b.y,b.w,b.h,'REFERRAL DESK','#8a7bc0',false);
+    tag(g,'REFERRAL DESK',b.x+b.w/2,b.y-6,'#17383e');
+    const d=door(b); marker(g,d.x,d.y-6,'R','',t);
+  }
+  function renderAmbulanceSprite(g,x,y,dir,t){
+    g.save(); g.translate(x,y); g.rotate(dir||0);
+    rect(g,-35,-17,73,34,'#243e45'); rect(g,-40,-24,79,42,'#f4f2eb'); rect(g,-39,-22,79,7,'#d5e6e8'); rect(g,-38,-3,75,10,'#c45158');
+    rect(g,9,-22,22,14,'#88b8ca'); rect(g,-29,-22,24,14,'#b0d2d9');
+    rect(g,-33,-30,12,7,Math.floor(t/290)%2?'#ed676a':'#b4ddfa'); rect(g,-14,-30,12,7,Math.floor(t/290)%2?'#b4ddfa':'#ed676a');
+    rect(g,-23,-11,9,20,'#c94956'); rect(g,-28,-6,19,9,'#c94956');
+    for(let wx of [-24,23]){rect(g,wx-7,-25,14,5,'#25353c');rect(g,wx-7,20,14,5,'#25353c');}
+    g.restore();
+  }
+  drawCityTilesV2=function(g){ drawServiceRoads(g); };
+  const _poiBase=drawCityPOIV2;
+  drawCityPOIV2=function(g,p,t){
+    if(p.id==='plaza'||p.id==='garden') return _poiBase(g,p,t);
+    drawBuilding(g,p.x,p.y,p.w,p.h,p.short.toUpperCase(),p.color,false);
+    if(p.id==='campus'){
+      rect(g,p.x+34,p.y+46,p.w-68,68,'#d8e8df'); for(let i=0;i<6;i++)rect(g,p.x+49+i*67,p.y+50,46,51,'#82b8c8');
+      rect(g,p.x+216,p.y+132,56,58,'#d0c6b2'); rect(g,p.x+230,p.y+120,29,32,'#a94d59'); rect(g,p.x+241,p.y+127,8,18,'#f4f5e9'); rect(g,p.x+236,p.y+132,18,8,'#f4f5e9');
+      // Building marquee above already shows the hospital name; avoid duplicate letters.
+    }
+    if(p.id==='depot'){
+      rect(g,p.x+38,p.y+74,166,60,'#dfe5db'); rect(g,p.x+49,p.y+80,142,44,'#4c7481');
+      renderAmbulanceSprite(g,p.x+123,p.y+107,0,t);
+    }
+    if(p.id==='lab'){rect(g,p.x+78,p.y+38,92,14,'#dce9e6'); textCanvas(g,'SURVEILLANCE TESTS',p.x+125,p.y+49,'#3f5e69',10);}
+    if(p.id==='pharmacy'){rect(g,p.x+44,p.y+38,98,14,'#dce9e6'); textCanvas(g,'MEDICINES',p.x+93,p.y+49,'#3f5e69',10);}
+    if(p.id==='school'){rect(g,p.x+35,p.y+38,198,14,'#dce9e6'); textCanvas(g,'CLASSROOMS + CLINIC',p.x+134,p.y+49,'#3f5e69',10);}
+    if(p.id==='library'){rect(g,p.x+50,p.y+44,164,14,'#dce9e6'); textCanvas(g,'READING + TRAINING',p.x+132,p.y+55,'#3f5e69',10);}
+    if(p.id==='clinic'){rect(g,p.x+73,p.y+44,128,14,'#dce9e6'); textCanvas(g,'CASE FOLLOW-UP',p.x+137,p.y+55,'#3f5e69',10);}
+    if(p.id==='shelter'){rect(g,p.x+48,p.y+44,185,14,'#dce9e6'); textCanvas(g,'COMMUNITY SHELTER',p.x+140,p.y+55,'#3f5e69',10);}
+    if(p.id==='warehouse'){rect(g,p.x+34,p.y+44,184,14,'#dce9e6'); textCanvas(g,'WATER + DRAINAGE',p.x+126,p.y+55,'#3f5e69',10);}
+    if(p.id==='market'){rect(g,p.x+49,p.y+44,152,14,'#dce9e6'); textCanvas(g,'FOOD + WATER POINTS',p.x+125,p.y+55,'#3f5e69',10);}
+    rect(g,p.doorX-26,p.doorY-14,52,26,'#d2c5a6');
+    marker(g,p.doorX,p.doorY-10,p.id==='campus'?'H':p.id==='depot'?'A':(p.id==='pharmacy'?'P':p.id==='lab'?'L':p.id==='clinic'?'C':p.id==='warehouse'?'W':p.id==='school'?'S':p.id==='market'?'M':'i'),' ',t);
+  };
+  drawAmbulanceV2=function(g,t){
+    const pos=ambulanceAtV2(t);
+    renderAmbulanceSprite(g,pos.x,pos.y,pos.dir,t);
+    renderAmbulanceSprite(g,CITY_POI_BY_ID_V2.depot.x+123,CITY_POI_BY_ID_V2.depot.y+107,0,t);
+  };
+  outdoor=function(g,t){
+    drawCityTilesV2(g);
+    _cityLegacyOutdoor(g,t);
+    drawHospitalAnnexOverlay(g,t);
+    CITY_POIS_V2.forEach(p=>drawCityPOIV2(g,p,t));
+    drawAmbulanceV2(g,t);
+  };
+
+  HOSPITAL_ZONE_DATA.er.title='PATIENT WARDS';
+  HOSPITAL_ZONE_DATA.er.subtitle='Six surveillance beds / interview patients / review bedside evidence';
+  const _priorLobbyRefresh=hospitalLobby;
+  hospitalLobby=function(g,t){
+    hospitalRoomBase(g,'lobby');
+    hospitalPortal(g,205,199,'PATIENT'); hospitalPortal(g,480,199,'OBSERVATION'); hospitalPortal(g,754,199,'LABORATORY');
+    rect(g,349,259,262,73,'#8eaaa6'); rect(g,356,265,248,17,'#f2eee1'); textCanvas(g,'RECEPTION',480,279,'#325a60',13);
+    rect(g,371,286,218,33,'#537f85'); rect(g,388,294,52,18,'#dde9e2'); rect(g,467,294,100,12,'#dde9e2');
+    textCanvas(g,'WARDS',205,218,'#f3f8ea',11);
+    hospitalPortal(g,205,409,'TRIAGE'); hospitalPortal(g,480,409,'NURSES'); hospitalPortal(g,754,409,'RECORDS');
+    rect(g,434,475,92,31,'#426f78'); textCanvas(g,'EXIT CITY',480,495,'#f3f8ea',12); drawSceneNPCs(g,t); marker(g,480,503,'X','',t);
+  };
+  const _priorFieldObjective13=fieldObjective;
+  fieldObjective=function(){
+    if(S?.ward&&(!S.hospitalZone||S.hospitalZone==='er')) return ['Patient Wards | Six surveillance beds','Interview the correct patient inside the hospital before classifying'];
+    if(S?.ward&&S.hospitalZone==='lobby') return ['Hospital Reception | Wards and departments','Patient Wards • Observation • Laboratory • Triage • Nursing • Records'];
+    return _priorFieldObjective13();
+  };
+
+  FACILITY_LAYOUTS.school.staff.push(
+    ['school-student-a','Lia Santos','Student',174,274,'#f3c28d',21,false],
+    ['school-student-b','Marco Reyes','Student',798,274,'#89b4d4',22,false],
+    ['school-student-c','Aina Cruz','Student',485,240,'#c7a8df',23,false]
+  );
+  const _priorFacilityOptions13=facilityOptions;
+  facilityOptions=function(n){
+    const intel=schoolMarketIntel();
+    if(n.id==='school-student-a') return [
+      {id:'class',ask:'What is happening in class today?',reply:'We were doing our lessons and health reminders. Some classmates were absent, but we do not know why unless adults confirm it.'},
+      {id:'health',ask:'Did anyone mention being sick?',reply:intel.attendance,record:true}
+    ];
+    if(n.id==='school-student-b') return [
+      {id:'water',ask:'What do students do to stay healthy here?',reply:'We wash our hands, drink safe water, and tell the teacher or nurse if someone feels unwell.'},
+      {id:'absent',ask:'Have you noticed absent classmates?',reply:intel.attendance,record:true}
+    ];
+    if(n.id==='school-student-c') return [
+      {id:'nurse',ask:'Who helps students with health concerns?',reply:'We usually go to Nurse Teresita or tell our teacher first. Families are contacted when follow-up is needed.'},
+      {id:'community',ask:'What have you heard in the neighborhood?',reply:intel.schoolHealth,record:true}
+    ];
+    return _priorFacilityOptions13(n);
+  };
+
+  const _priorTargets13=targets;
+  targets=function(){
+    let a=_priorTargets13();
+    if(!S||inside()) return a;
+    return a.filter(t=>!(t.kind==='door'&&HOSPITAL_BED_CASES.includes(t.i)));
+  };
+  const _priorActivate13=activateTarget;
+  activateTarget=function(t){
+    if(t?.kind==='door'&&HOSPITAL_BED_CASES.includes(t.i)) return enterCampus();
+    return _priorActivate13(t);
+  };
+})();
+
+
+/* FINAL AMBULANCE UPDATE: Frequent, road-safe hospital entrance patrol. */
+(function(){
+  // Hospital frontage is a continuous east-west road between the campus and
+  // the Pharmacy / Public Health Lab. Vehicle centerlines remain on pavement.
+  const ambulanceFrontage = [
+    {x:1180,y:266}, // Hospital entrance / drop-off bay
+    {x:1459,y:266}, // Eastbound approach
+    {x:1459,y:314}, // Turn using the east road lane
+    {x:1029,y:314}, // Westbound hospital frontage
+    {x:1029,y:266}, // Turn using the west road lane
+    {x:1180,y:266}
+  ];
+  const startedAt = performance.now();
+  const pauseAtHospitalMs = 1700;
+  const ambulanceCruiseSpeed = 112; // pixels/second
+  const roadSections = ambulanceFrontage.slice(1).map((pt,i)=>{
+    const from=ambulanceFrontage[i];
+    const meters=Math.hypot(pt.x-from.x,pt.y-from.y);
+    return {from,to:pt,ms:meters/ambulanceCruiseSpeed*1000,
+            dir:Math.atan2(pt.y-from.y,pt.x-from.x)};
+  });
+  const cycleMs=pauseAtHospitalMs + roadSections.reduce((sum,section)=>sum+section.ms,0);
+  // All animation derives from one clock: no desynchronizing intervals, no
+  // route changes that cause the ambulance to jump through buildings.
+  ambulanceAtV2=function(t){
+    let elapsed=Math.max(0,(t-startedAt))%cycleMs;
+    if(elapsed<pauseAtHospitalMs){
+      return {x:1180,y:266,dir:0,stopped:true,atHospital:true};
+    }
+    elapsed-=pauseAtHospitalMs;
+    for(const section of roadSections){
+      if(elapsed<=section.ms){
+        const alpha=section.ms>0?elapsed/section.ms:1;
+        return {x:section.from.x+(section.to.x-section.from.x)*alpha,
+                y:section.from.y+(section.to.y-section.from.y)*alpha,
+                dir:section.dir,stopped:false,atHospital:false};
+      }
+      elapsed-=section.ms;
+    }
+    return {x:1180,y:266,dir:0,stopped:true,atHospital:true};
+  };
+  CITY_AMBULANCE_PATH_V2.length=0;
+  ambulanceFrontage.forEach(p=>CITY_AMBULANCE_PATH_V2.push({x:p.x,y:p.y}));
+
+  const previousDrawCityTiles=drawCityTilesV2;
+  drawCityTilesV2=function(g){
+    previousDrawCityTiles(g);
+    // Hospital drop-off zone and visible directional lane markings.
+    // These are behind the moving ambulance, not painted over its sprite.
+    rect(g,1091,255,176,22,'#5d746f');
+    textCanvas(g,'AMBULANCE DROP-OFF',1179,270,'#f4f7e8',11);
+    for(const x of [1087,1277,1354]){
+      rect(g,x,312,33,3,'#f4ead4');
+    }
+    rect(g,1167,278,25,4,'#f5e1b2');
+  };
+
+  // Keep the parked response unit at its depot, and animate the other vehicle
+  // in front of the hospital. The driver makes a circuit every ~10 seconds.
+  // A later indoor-rendering override had dropped the original full-city
+  // canvas-resize hook, clipping east-side buildings and the ambulance out
+  // of the visible frame. Restore the 1920x1080 outdoor world when exploring.
+  const previousFinalDraw=draw;
+  draw=function(t){
+    if(screen==='game'&&S&&worldCanvas){
+      const indoor=inside(),w=indoor?960:BIG_CITY.width,h=indoor?540:BIG_CITY.height;
+      if(worldCanvas.width!==w||worldCanvas.height!==h){
+        worldCanvas.width=w;worldCanvas.height=h;
+        worldCtx=worldCanvas.getContext('2d');
+        worldCtx.imageSmoothingEnabled=false;
+      }
+    }
+    return previousFinalDraw(t);
+  };
+
+  const previousOpenAmbulanceServices=openAmbulanceServices;
+  openAmbulanceServices=function(){
+    previousOpenAmbulanceServices();
+    const body=document.querySelector('#dialogBody');
+    if(body&&modal==='ambulance'){
+      const note=document.createElement('p');
+      note.className='muted';
+      note.textContent='Ambulance operations: one response vehicle is parked at the station while another patrols past the hospital entrance roughly every 10 seconds and pauses at the drop-off bay.';
+      body.appendChild(note);
+    }
+  };
+})();
+
+
+
+/* ROAD ALIGNMENT REBUILD: one shared roadway grid for original and expanded districts. */
+(function(){
+ const roadColors={asphalt:'#b8ad99',curb:'#d9cbb0',edge:'#908b7d',dash:'#f6edcf',center:'#e8d297'};
+ const segments={
+   main:{x:0,y:214,w:1920,h:132},
+   middle:{x:0,y:518,w:1920,h:114},
+   south:{x:0,y:802,w:1920,h:60},
+   east:{x:1812,y:214,w:108,h:842},
+   westFootway:{x:916,y:346,w:32,h:738}
+ };
+ // Move the transport depot away from the eastern side road so no building is placed on asphalt.
+ const terminal=CITY_POI_BY_ID_V2.transport;
+ Object.assign(terminal,{x:1547,y:866,w:252,h:146,doorX:1673,doorY:850,short:'Transport Hub'});
+ const roadColorAt=(x,y)=>{
+   const r=segments;
+   if(x>=r.east.x&&x<r.east.x+r.east.w&&y>=r.east.y&&y<r.east.y+r.east.h)return true;
+   return [r.main,r.middle,r.south].some(v=>x>=v.x&&x<v.x+v.w&&y>=v.y&&y<v.y+v.h);
+ };
+ // Shared road model can be checked in-browser independently of sprites and buildings.
+ window.__diseaseCityRoadAt=roadColorAt;
+ function unifiedRoads(g){
+   const wet=world().disease==='Leptospirosis';
+   const grassA=wet?'#73918a':'#82ba9e',grassB=wet?'#6d8882':'#77b296';
+   rect(g,0,0,BIG_CITY.width,BIG_CITY.height,grassB);
+   for(let y=0;y<BIG_CITY.height;y+=64){
+     for(let x=0;x<BIG_CITY.width;x+=64){
+       rect(g,x+3,y+3,57,56,(Math.floor(x/64)+Math.floor(y/64))%3===0?grassA:grassB);
+     }
+   }
+   // Continuous curb lines without mismatched junctions or dead-end steps.
+   const hRoads=[segments.main,segments.middle,segments.south];
+   hRoads.forEach((r,i)=>{
+     rect(g,r.x,r.y-8,r.w,r.h+16,roadColors.curb);
+     rect(g,r.x,r.y,r.w,r.h,roadColors.asphalt);
+     rect(g,r.x,r.y,r.w,3,roadColors.edge);
+     rect(g,r.x,r.y+r.h-3,r.w,3,roadColors.edge);
+   });
+   const east=segments.east;
+   rect(g,east.x-8,east.y,east.w+8,east.h,roadColors.curb);
+   rect(g,east.x,east.y,east.w,east.h,roadColors.asphalt);
+   rect(g,east.x,east.y,east.w,3,roadColors.edge);
+   // East-side connector has one shared pavement edge.
+   // Intersection re-paint avoids centerline stripes running across turns.
+   for(const r of hRoads){rect(g,east.x,r.y,east.w,r.h,roadColors.asphalt);}
+   for(const r of hRoads){
+     const cy=r.y+r.h/2;
+     for(let x=30;x<east.x-12;x+=95)rect(g,x,cy,42,3,roadColors.dash);
+   }
+   for(let y=374;y<792;y+=79)rect(g,1864,y,3,30,roadColors.dash);
+   for(let y=879;y<1028;y+=79)rect(g,1864,y,3,30,roadColors.dash);
+   // A narrow pedestrian-only corridor between the older residences and the new facilities.
+   const walk=segments.westFootway;
+   rect(g,walk.x,walk.y,walk.w,walk.h,'#d6c9a9');
+   for(let y=walk.y+8;y<walk.y+walk.h;y+=36)rect(g,walk.x+13,y,5,12,'#eee4c8');
+   // The promenade should stop at the shoreline of the new east-west street, not cover it.
+   rect(g,walk.x,segments.middle.y,walk.w,segments.middle.h,roadColors.asphalt);
+   rect(g,walk.x,segments.south.y,walk.w,segments.south.h,roadColors.asphalt);
+   // Crosswalks run at road edges, never over buildings or door signs.
+   for(const [startX,y,count] of [[1200,320,10],[1570,320,9],[1055,615,9],[1622,615,9],[705,610,9],[1680,817,7]]){
+     for(let i=0;i<count;i++) rect(g,startX+i*12,y,7,20,roadColors.dash);
+   }
+   // Ambulance drop-off is exactly opposite the hospital entrance.
+   rect(g,1085,217,188,18,'#566f68');
+   textCanvas(g,'HOSPITAL AMBULANCE BAY',1179,231,'#f7f4e2',11);
+   rect(g,1080,238,7,22,'#f7f4e2');rect(g,1265,238,7,22,'#f7f4e2');
+   // District boards are positioned on pedestrian land, not across road lanes.
+   rect(g,1001,11,315,22,'#234d55');textCanvas(g,'HOSPITAL CAMPUS',1158,27,'#fff4dd',14);
+   rect(g,543,11,271,22,'#234d55');textCanvas(g,'CIVIC DISTRICT',678,27,'#fff4dd',14);
+   rect(g,1060,478,279,24,'#234d55');textCanvas(g,'EAST HEALTH SERVICES',1199,495,'#fff4dd',14);
+   rect(g,1550,478,252,24,'#234d55');textCanvas(g,'EDUCATION DISTRICT',1676,495,'#fff4dd',14);
+   rect(g,1042,1017,292,24,'#234d55');textCanvas(g,'RIVERSIDE COMMUNITY',1188,1034,'#fff4dd',14);
+ }
+ drawCityTilesV2=unifiedRoads;
+
+ // Consistent vehicle routing: two lanes within the 214..346 hospital-frontage road.
+ // The ambulance stays more than 24 px from its boundaries even on turns.
+ // Existing ambulance timing and motion are preserved without extra position mutations.
+
+ // Keep the original city's case entrances on the same street, without drawing over roadway asphalt.
+ const oldHospitalGuide=openGrandCityGuide;
+ openGrandCityGuide=function(){
+   oldHospitalGuide();
+   const el=document.getElementById('dialogBody');
+   if(el&&modal==='cityguide'){
+     const info=document.createElement('p');
+     info.className='muted';
+     info.textContent='Roads are now one connected network across all city districts. The ambulance follows two marked lanes directly in front of the hospital.';
+     el.appendChild(info);
+   }
+ };
+})();
+
+
+
+/* AMBULANCE ROAD-ONLY PATCH: one visible active vehicle, no vehicle drawn in the depot. */
+(function(){
+  // The shared road model places the hospital-frontage asphalt at y=214..346.
+  // The entire vehicle, including lightbar and wheels, must fit on this road.
+  // The campus facade ends at y=220; keeping the ambulance centered at y>=283
+  // gives a visible gap between the vehicle and the hospital entrance.
+  const points=[
+    {x:1180,y:283}, // drop-off on the paved hospital frontage
+    {x:1455,y:283}, // travel east along the hospital road
+    {x:1455,y:298}, // use the same road for the U-turn
+    {x:1028,y:298}, // return west on the road
+    {x:1028,y:283},
+    {x:1180,y:283}
+  ];
+  const start=performance.now(), speed=111, pause=1850;
+  const segments=points.slice(1).map((to,i)=>{
+    const from=points[i],len=Math.hypot(to.x-from.x,to.y-from.y);
+    return {from,to,duration:len/speed*1000,angle:Math.atan2(to.y-from.y,to.x-from.x)};
+  });
+  const cycle=pause+segments.reduce((total,s)=>total+s.duration,0);
+  function ambulancePose(t){
+    let now=((t-start)%cycle+cycle)%cycle;
+    if(now<pause)return {x:1180,y:283,dir:0,stopped:true};
+    now-=pause;
+    for(const s of segments){
+      if(now<=s.duration){const a=s.duration?now/s.duration:1;
+        return {x:s.from.x+(s.to.x-s.from.x)*a,y:s.from.y+(s.to.y-s.from.y)*a,dir:s.angle,stopped:false};
+      }
+      now-=s.duration;
+    }
+    return {x:1180,y:283,dir:0,stopped:true};
+  }
+  // This is the *only* moving-ambulance position generator. It is also used by
+  // the ambulance-station dialogue, so movement and reported position agree.
+  ambulanceAtV2=ambulancePose;
+  CITY_AMBULANCE_PATH_V2.length=0;
+  points.forEach(p=>CITY_AMBULANCE_PATH_V2.push({...p}));
+
+  const oldPOI=drawCityPOIV2;
+  drawCityPOIV2=function(g,p,t){
+    if(p.id!=='depot')return oldPOI(g,p,t);
+    // Draw an EMPTY station garage, instead of a second animated ambulance in
+    // the building. The actual response vehicle is outside, on the road.
+    drawBuilding(g,p.x,p.y,p.w,p.h,'AMBULANCE STATION',p.color,false);
+    rect(g,p.x+34,p.y+70,p.w-68,67,'#dfe7df');
+    rect(g,p.x+45,p.y+77,p.w-90,49,'#527886');
+    for(let i=0;i<5;i++)rect(g,p.x+51+i*30,p.y+84,18,34,i%2?'#608c96':'#6f9fac');
+    rect(g,p.x+53,p.y+142,p.w-106,14,'#274750');
+    textCanvas(g,'UNIT ON PATROL',p.x+p.w/2,p.y+153,'#f4f0db',12);
+    rect(g,p.doorX-26,p.doorY-14,52,26,'#d2c5a6');
+    marker(g,p.doorX,p.doorY-10,'A','',t);
+  };
+
+  function singleVehicle(g,p,t){
+    g.save(); g.translate(p.x,p.y);g.rotate(p.dir||0);
+    // 80 x 54 px vehicle. The entire rotated footprint is checked below.
+    rect(g,-35,-17,73,34,'#243e45');
+    rect(g,-40,-24,79,42,'#f4f2eb');
+    rect(g,-39,-22,79,7,'#d5e6e8');
+    rect(g,-38,-3,75,10,'#c45158');
+    rect(g,9,-22,22,14,'#88b8ca');
+    rect(g,-29,-22,24,14,'#b0d2d9');
+    rect(g,-33,-30,12,7,Math.floor(t/290)%2?'#ed676a':'#b4ddfa');
+    rect(g,-14,-30,12,7,Math.floor(t/290)%2?'#b4ddfa':'#ed676a');
+    rect(g,-23,-11,9,20,'#c94956');
+    rect(g,-28,-6,19,9,'#c94956');
+    for(const wx of [-24,23]){
+      rect(g,wx-7,-25,14,5,'#25353c');
+      rect(g,wx-7,20,14,5,'#25353c');
+    }
+    g.restore();
+  }
+  drawAmbulanceV2=function(g,t){singleVehicle(g,ambulancePose(t),t);};
+
+  // Route verification checks the sprite's corners, not just its center.
+  // If a later city edit moves a building onto the ambulance lane, this test
+  // will detect that before the map is deployed.
+  window.__ambulanceRoadOnlyAudit=function(samples=720){
+    const onRoad=window.__diseaseCityRoadAt;
+    const buildings=CITY_POIS_V2.filter(p=>p.id!=='plaza'&&p.id!=='garden');
+    const collisions=[];
+    const isRoad=(x,y)=>typeof onRoad==='function'&&onRoad(x,y);
+    for(let i=0;i<samples;i++){
+      const pos=ambulancePose(start+i*cycle/samples);
+      const cs=Math.cos(pos.dir),sn=Math.sin(pos.dir);
+      for(const [lx,ly] of [[-41,-31],[-41,25],[41,-31],[41,25]]){
+        const x=pos.x+lx*cs-ly*sn,y=pos.y+lx*sn+ly*cs;
+        if(!isRoad(x,y)||buildings.some(p=>x>=p.x-3&&x<=p.x+p.w+3&&y>=p.y-3&&y<=p.y+p.h+3)){
+          collisions.push({sample:i,x:Math.round(x),y:Math.round(y),onRoad:isRoad(x,y)});
+        }
+      }
+    }
+    return {ok:collisions.length===0,collisions:collisions.slice(0,10),samples,cycleSeconds:+(cycle/1000).toFixed(2),singleMovingAmbulance:true};
+  };
+  const previousAmbulanceInfo=openAmbulanceServices;
+  openAmbulanceServices=function(){
+    previousAmbulanceInfo();
+    const body=document.querySelector('#dialogBody');
+    if(body&&modal==='ambulance'){
+      const lines=body.querySelectorAll('p');
+      lines.forEach(p=>{
+        if(p.textContent&&p.textContent.includes('one response vehicle is parked at the station')){
+          p.textContent='The response ambulance now operates exclusively on the paved hospital-frontage road, stopping briefly at the hospital drop-off. The ambulance station is empty while the unit is on patrol.';
+        }
+      });
+    }
+  };
+})();
 
 applyPrefs();if(S?.active)resume();else home();requestAnimationFrame(loop);
 </script></body></html>
